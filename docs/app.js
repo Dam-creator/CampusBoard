@@ -664,7 +664,76 @@
     }
 
     document.querySelectorAll("[data-copy-source]").forEach((btn) => {
-      btn.addEventListener("click", () => copyText(SOURCE_URL, btn));
+      btn.addEventListener("click", () => {
+        const isZh = btn.closest("#install-modal") !== null;
+        copyText(SOURCE_URL, btn, isZh ? "已复制 ✓" : "Copied ✓");
+      });
+    });
+
+    const feedbackBox = document.getElementById("install-feedback");
+    const sheetScroll = document.getElementById("sheet-scroll");
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    function showFeedback(html) {
+      if (!feedbackBox) return;
+      feedbackBox.innerHTML = html;
+      feedbackBox.hidden = false;
+      sheetScroll?.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // Illustrated Chinese install route tabs inside the Install drawer
+    const guideTabs = document.querySelectorAll("[data-guide-tab]");
+    const guidePanels = document.querySelectorAll("[data-guide-panel]");
+    function selectGuideTab(key) {
+      guideTabs.forEach((t) => t.classList.toggle("is-active", t.getAttribute("data-guide-tab") === key));
+      guidePanels.forEach((p) => p.classList.toggle("is-active", p.getAttribute("data-guide-panel") === key));
+    }
+    guideTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        selectGuideTab(tab.getAttribute("data-guide-tab"));
+      });
+    });
+
+    // Always put the phone-first tab first by default (most users install directly on iPhone)
+    selectGuideTab("phone");
+
+    // Live guidance when clicking Download .ipa so users know EXACTLY where it saved & what to do next
+    document.querySelectorAll("[data-ipa-download]").forEach((link) => {
+      link.addEventListener("click", () => {
+        if (!modal?.classList.contains("is-open")) openModal();
+        showFeedback(isIOS
+          ? "已开始下载 <b>CampusBoard-1.0.0.ipa</b>！弹窗点「下载」后会存到 <b>文件 App → 下载项</b>，直接按下面第 2 步导入即可。"
+          : "已开始下载 <b>CampusBoard-1.0.0.ipa</b> 到电脑「下载」文件夹！如果要用电脑装到手机，切到上方 <b>「用电脑装（Sideloadly）」</b> 拖进去即可。");
+      });
+    });
+
+    // Smart scheme launcher for SideStore / AltStore: NEVER silently fails if app isn't installed!
+    document.querySelectorAll("[data-scheme-launch]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const app = btn.getAttribute("data-scheme-launch");
+        const appName = app === "altstore" ? "AltStore" : "SideStore";
+        const schemeUrl = `${app}://source?url=${encodeURIComponent(SOURCE_URL)}`;
+
+        if (!isIOS) {
+          if (!modal?.classList.contains("is-open")) openModal();
+          showFeedback(`当前是电脑浏览器，无法直接拉起手机里的 <b>${appName}</b>。请用 iPhone 浏览器打开本页再点，或切到上方 <b>「用电脑装（Sideloadly）」</b>。`);
+          return;
+        }
+
+        let switched = false;
+        const onHide = () => { switched = true; };
+        document.addEventListener("visibilitychange", onHide, { once: true });
+        window.location.href = schemeUrl;
+
+        setTimeout(() => {
+          document.removeEventListener("visibilitychange", onHide);
+          if (!switched) {
+            if (!modal?.classList.contains("is-open")) openModal();
+            showFeedback(`未检测到手机已装 <b>${appName}</b>。请点第 2 步下方的「还没装过 SideStore？」先准备一次，或用电脑切到「用电脑装 (Sideloadly)」。`);
+          }
+        }, 900);
+      });
     });
     document.querySelectorAll("[data-copy-sha]").forEach((btn) => {
       btn.addEventListener("click", () => {
