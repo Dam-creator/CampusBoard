@@ -605,247 +605,205 @@
     </div>
   </footer>
 
-  <!-- Ultra-Clean Phone-First Chinese Illustrated Install Drawer -->
+  <!-- Minimal Editorial Phone-First Chinese Install Drawer -->
   <div class="modal-backdrop" id="install-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-title" lang="zh-CN">
     <div class="install-sheet install-sheet-guide">
       <div class="sheet-handle" aria-hidden="true"></div>
 
-      <!-- Sticky Header -->
+      <!-- Minimal Sticky Header -->
       <div class="sheet-head">
         <div class="sheet-brand">
-          <img src="./assets/icon-512.png" alt="CampusBoard" width="42" height="42" />
+          <img src="./assets/icon-512.png" alt="CampusBoard" width="40" height="40" />
           <div>
-            <h3 id="modal-title">安装校园信息台 1.0</h3>
-            <p>iOS 17+ · 1.4 MB · 手机优先极简 3 步</p>
+            <h3 id="modal-title">安装校园信息台</h3>
+            <p>iOS 17+ · 1.4 MB · 3 步完成，自动续签</p>
           </div>
         </div>
-        <button type="button" class="close-round" data-close-install aria-label="关闭安装教程">✕</button>
+        <button type="button" class="close-round" data-close-install aria-label="关闭安装引导">✕</button>
       </div>
 
       <!-- Scrollable Body -->
       <div class="sheet-scroll" id="sheet-scroll">
-        <!-- Top Download CTA + One-Line Feedback -->
-        <div class="zh-quick-actions">
-          <a class="sheet-option is-primary" href="./downloads/CampusBoard-1.0.0.ipa" download="CampusBoard-1.0.0.ipa" data-ipa-download>
-            <div>
-              <strong>下载安装包 CampusBoard-1.0.0.ipa</strong>
-              <span>1.4 MB · Safari 存入「文件 App → 下载项」</span>
-            </div>
-            <span class="opt-arrow">↓ 下载</span>
-          </a>
-          <div class="action-feedback" id="install-feedback" hidden></div>
+        <!-- Single Sculptural Primary Download Action -->
+        <a class="dl-hero-btn" href="./downloads/CampusBoard-1.0.0.ipa" download="CampusBoard-1.0.0.ipa" data-ipa-download>
+          <span class="dl-hero-icon" aria-hidden="true">↓</span>
+          <span class="dl-hero-copy">
+            <strong>下载安装包</strong>
+            <span>CampusBoard-1.0.0.ipa · 1.4 MB</span>
+          </span>
+          <span class="dl-hero-tag">免费</span>
+        </a>
+
+        <div class="action-feedback" id="install-feedback" hidden></div>
+
+        <!-- Minimal Underline Tabs (Phone-first) -->
+        <div class="guide-tabs-clean" role="tablist" aria-label="选择安装方式">
+          <button type="button" class="guide-tab-clean is-active" data-guide-tab="phone">手机直接装</button>
+          <button type="button" class="guide-tab-clean" data-guide-tab="pc">电脑 3 步装</button>
+          <button type="button" class="guide-tab-clean" data-guide-tab="other">巨魔 / 源码</button>
         </div>
 
-        <!-- Phone-First Method Tabs (all 3 fit cleanly on 390px iPhone!) -->
-        <div class="guide-tabs" role="tablist" aria-label="选择安装方式">
-          <button type="button" class="guide-tab is-active" data-guide-tab="phone">手机安装</button>
-          <button type="button" class="guide-tab" data-guide-tab="pc">电脑安装</button>
-          <button type="button" class="guide-tab" data-guide-tab="other">巨魔 / Xcode</button>
-        </div>
-
-        <!-- ==================== TAB 1 (DEFAULT): PHONE-FIRST ==================== -->
+        <!-- ==================== TAB 1 (DEFAULT): PHONE-FIRST EDITORIAL TIMELINE ==================== -->
         <div class="guide-panel is-active" data-guide-panel="phone">
-          <!-- Step 1 -->
-          <article class="guide-step">
-            <div class="step-head">
-              <span class="step-num-badge">1</span>
-              <h4>下载到手机「文件 → 下载项」</h4>
-            </div>
-            <p class="step-desc">点上方白色按钮，Safari 弹窗点<b>「下载」</b>。文件会存在系统<b>「文件」App → 下载项</b>（不要直接点开它）。</p>
-            <div class="step-figure">
-              <svg viewBox="0 0 360 104" class="guide-svg" role="img" aria-label="Safari 下载到文件 App 下载项">
-                <!-- Box 1: Safari Download -->
-                <rect x="6" y="10" width="106" height="84" rx="16" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.16)" />
-                <circle cx="59" cy="40" r="16" fill="#ffffff" />
-                <path d="M 59 32 L 59 46 M 53 41 L 59 47 L 65 41" fill="none" stroke="#08090d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-                <text x="59" y="75" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="600">点「下载」</text>
+          <ol class="minimal-timeline">
+            <!-- Step 1 -->
+            <li class="tl-step">
+              <div class="tl-rail"><span class="tl-dot">1</span><span class="tl-line"></span></div>
+              <div class="tl-content">
+                <h4>点上方下载，文件自动存入「下载项」</h4>
+                <p>Safari 弹窗点<b>「下载」</b>，它会自动保存在系统<b>「文件」App → 下载项</b>中。不要直接点开，接着看第 2 步。</p>
+                <div class="flow-strip" aria-label="点下载 → 文件 App → 下载项">
+                  <div class="flow-node">
+                    <span class="flow-ico">↓</span>
+                    <span>点「下载」</span>
+                  </div>
+                  <span class="flow-sep">→</span>
+                  <div class="flow-node">
+                    <span class="flow-ico is-blue">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6a2 2 0 0 1 2-2h4.6a2 2 0 0 1 1.4.58l1.42 1.42H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/></svg>
+                    </span>
+                    <span>文件 App</span>
+                  </div>
+                  <span class="flow-sep">→</span>
+                  <div class="flow-node is-accent">
+                    <span class="flow-ico is-mono">IPA</span>
+                    <span>下载项里找到它</span>
+                  </div>
+                </div>
+              </div>
+            </li>
 
-                <!-- Arrow 1 -->
-                <path d="M 118 52 L 136 52 M 131 47 L 137 52 L 131 57" fill="none" stroke="#9ec5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <!-- Step 2 -->
+            <li class="tl-step">
+              <div class="tl-rail"><span class="tl-dot">2</span><span class="tl-line"></span></div>
+              <div class="tl-content">
+                <h4>用 SideStore 装到桌面，并信任一次</h4>
+                <p>连 Wi-Fi 打开 <b>StosVPN</b> → 打开 <b>SideStore</b> 点左上角 <b>+</b> 选中下载项里的 <code>.ipa</code> 安装 → 去手机<b>设置 → 通用 → VPN 与设备管理</b>点一次「信任」。</p>
+                <div class="flow-strip" aria-label="开 StosVPN → SideStore 点加号 → 设置里信任">
+                  <div class="flow-node">
+                    <span class="flow-ico">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="3" fill="currentColor"/></svg>
+                    </span>
+                    <span>开 StosVPN</span>
+                  </div>
+                  <span class="flow-sep">→</span>
+                  <div class="flow-node is-accent">
+                    <span class="flow-ico">+</span>
+                    <span>SideStore 导入</span>
+                  </div>
+                  <span class="flow-sep">→</span>
+                  <div class="flow-node">
+                    <span class="flow-ico">✓</span>
+                    <span>设置里点信任</span>
+                  </div>
+                </div>
+                <div class="inline-actions-clean">
+                  <button type="button" class="pill-soft is-light" data-scheme-launch="sidestore">已有 SideStore · 一键加源 ↗</button>
+                  <button type="button" class="pill-soft" data-copy-source><span class="copy-state">复制源链接</span></button>
+                </div>
+                <details class="quiet-note">
+                  <summary>还没装 SideStore？点此看首次准备（仅需一次）</summary>
+                  <p>
+                    苹果要求首次用电脑给手机装一次 <b>SideStore</b>，同时在 App Store 免费下载 <b>StosVPN</b>，之后日常更新和续签都只需手机：
+                    <a href="https://docs.sidestore.io/docs/installation/prerequisites" target="_blank" rel="noopener">SideStore 官方指引 ↗</a> ·
+                    <a href="https://apps.apple.com/app/stosvpn/id6744003051" target="_blank" rel="noopener">下载 StosVPN ↗</a>
+                  </p>
+                </details>
+              </div>
+            </li>
 
-                <!-- Box 2: Files App -->
-                <rect x="142" y="10" width="96" height="84" rx="16" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.16)" />
-                <path d="M 173 32 h 12 l 4 4 h 18 a 4 4 0 0 1 4 4 v 16 a 4 4 0 0 1 -4 4 h -34 a 4 4 0 0 1 -4 -4 v -20 a 4 4 0 0 1 4 -4 z" fill="#6aa9ff" />
-                <text x="190" y="75" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="600">文件 App</text>
-                <text x="190" y="88" text-anchor="middle" fill="rgba(255,255,255,0.55)" font-size="9">浏览 → 下载项</text>
-
-                <!-- Arrow 2 -->
-                <path d="M 244 52 L 262 52 M 257 47 L 263 52 L 257 57" fill="none" stroke="#9ec5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-
-                <!-- Box 3: IPA file -->
-                <rect x="268" y="10" width="86" height="84" rx="16" fill="rgba(158,197,255,0.12)" stroke="rgba(158,197,255,0.42)" />
-                <rect x="293" y="24" width="36" height="36" rx="10" fill="#ffffff" />
-                <text x="311" y="46" text-anchor="middle" fill="#08090d" font-size="11" font-weight="800" font-family="JetBrains Mono, monospace">IPA</text>
-                <text x="311" y="76" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="600">1.0.0.ipa</text>
-                <text x="311" y="88" text-anchor="middle" fill="#b9d8ff" font-size="8.5">已保存 ✓</text>
-              </svg>
-            </div>
-          </article>
-
-          <!-- Step 2 -->
-          <article class="guide-step">
-            <div class="step-head">
-              <span class="step-num-badge">2</span>
-              <h4>用 SideStore 导入安装（有巨魔直接分享安装）</h4>
-            </div>
-            <p class="step-desc">连着 Wi-Fi 打开 <b>StosVPN</b> → 打开 <b>SideStore</b> 点左上角 <b>+</b>，选中「下载项」里的 <code>.ipa</code> 即可装到桌面（或点下方一键加源）。</p>
-
-            <div class="step-figure">
-              <svg viewBox="0 0 360 104" class="guide-svg" role="img" aria-label="开启 StosVPN 并在 SideStore 点加号安装">
-                <!-- 1: StosVPN -->
-                <rect x="6" y="10" width="102" height="84" rx="16" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.16)" />
-                <rect x="33" y="28" width="48" height="26" rx="13" fill="#ffffff" />
-                <circle cx="68" cy="41" r="10" fill="#08090d" />
-                <text x="57" y="74" text-anchor="middle" fill="#fff" font-size="11" font-weight="600">开 StosVPN</text>
-                <text x="57" y="87" text-anchor="middle" fill="rgba(255,255,255,0.55)" font-size="8.8">连 Wi-Fi</text>
-
-                <path d="M 114 52 L 130 52 M 125 47 L 131 52 L 125 57" fill="none" stroke="#9ec5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-
-                <!-- 2: SideStore + -->
-                <rect x="136" y="10" width="108" height="84" rx="16" fill="rgba(158,197,255,0.12)" stroke="rgba(158,197,255,0.42)" />
-                <circle cx="190" cy="41" r="16" fill="#ffffff" />
-                <path d="M 190 33 v 16 M 182 41 h 16" stroke="#08090d" stroke-width="2.6" stroke-linecap="round" />
-                <text x="190" y="74" text-anchor="middle" fill="#fff" font-size="11" font-weight="600">SideStore 点 +</text>
-                <text x="190" y="87" text-anchor="middle" fill="#b9d8ff" font-size="8.8">选中 1.0.0.ipa</text>
-
-                <path d="M 250 52 L 266 52 M 261 47 L 267 52 L 261 57" fill="none" stroke="#9ec5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-
-                <!-- 3: Trust -->
-                <rect x="272" y="10" width="82" height="84" rx="16" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.16)" />
-                <circle cx="313" cy="41" r="16" fill="rgba(255,255,255,0.14)" stroke="#fff" stroke-width="1.6" />
-                <path d="M 306 41 l 5 5 l 9 -10" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-                <text x="313" y="74" text-anchor="middle" fill="#fff" font-size="11" font-weight="600">设置里信任</text>
-                <text x="313" y="87" text-anchor="middle" fill="rgba(255,255,255,0.55)" font-size="8.2">VPN与设备管理</text>
-              </svg>
-            </div>
-
-            <div class="step-links-row">
-              <button type="button" class="mini-guide-link is-bright-link" data-scheme-launch="sidestore">已有 SideStore · 一键加源 ↗</button>
-              <button type="button" class="mini-guide-link" data-copy-source><span class="copy-state">复制源网址</span></button>
-            </div>
-
-            <details class="inline-fold">
-              <summary>还没装过 SideStore / StosVPN？点此查看首次准备（仅需一次）</summary>
-              <p>
-                iPhone 本身禁止直接安装 <code>.ipa</code>，所以首次需借电脑装一次 <b>SideStore</b>（并生成配对文件）+ 在 App Store 免费装 <b>StosVPN</b>。装完后日常更新和续签都<b>不再需要电脑</b>：
-                <br />
-                <a href="https://docs.sidestore.io/docs/installation/prerequisites" target="_blank" rel="noopener">→ SideStore 官方安装指引 ↗</a>　
-                <a href="https://apps.apple.com/app/stosvpn/id6744003051" target="_blank" rel="noopener">→ App Store 下载 StosVPN ↗</a>
-              </p>
-            </details>
-          </article>
-
-          <!-- Step 3: 7-Day Auto-Renewal -->
-          <article class="guide-step is-highlight">
-            <div class="step-head">
-              <span class="step-num-badge is-bright">3</span>
-              <h4>配 7 天自动续签（手机自己续，永不过期）</h4>
-            </div>
-            <p class="step-desc">打开自带 <b>「快捷指令 → 自动化 → + 特定时间（每天 22:00 · 立即运行）」</b>，加上下面 2 步，连 Wi-Fi 每天自动续满 7 天：</p>
-            <div class="step-figure">
-              <svg viewBox="0 0 360 118" class="guide-svg" role="img" aria-label="快捷指令两步设置 7 天自动续签">
-                <rect x="6" y="8" width="348" height="102" rx="16" fill="rgba(10,14,22,0.88)" stroke="rgba(158,197,255,0.4)" />
-                <text x="20" y="29" fill="#b9d8ff" font-size="10" font-weight="600">每天 22:00 自动触发（选「立即运行」）</text>
-
-                <!-- Row 1 -->
-                <rect x="18" y="40" width="324" height="28" rx="9" fill="rgba(255,255,255,0.08)" />
-                <circle cx="34" cy="54" r="8.5" fill="#ffffff" />
-                <text x="34" y="57.5" text-anchor="middle" fill="#08090d" font-size="9.5" font-weight="700">1</text>
-                <text x="50" y="58" fill="#fff" font-size="10.5" font-weight="600">StosVPN → Connect</text>
-                <text x="330" y="58" text-anchor="end" fill="rgba(255,255,255,0.55)" font-size="9">开本地通道</text>
-
-                <!-- Row 2 -->
-                <rect x="18" y="74" width="324" height="28" rx="9" fill="rgba(158,197,255,0.18)" stroke="rgba(158,197,255,0.45)" />
-                <circle cx="34" cy="88" r="8.5" fill="#ffffff" />
-                <text x="34" y="91.5" text-anchor="middle" fill="#08090d" font-size="9.5" font-weight="700">2</text>
-                <text x="50" y="92" fill="#fff" font-size="10.5" font-weight="600">SideStore → Refresh All Apps</text>
-                <text x="330" y="92" text-anchor="end" fill="#d8ebff" font-size="9" font-weight="700">自动续满 7 天 ✓</text>
-              </svg>
-            </div>
-          </article>
+            <!-- Step 3 -->
+            <li class="tl-step is-last">
+              <div class="tl-rail"><span class="tl-dot is-bright">3</span></div>
+              <div class="tl-content">
+                <h4>开启 7 天自动续签，从此不用管过期</h4>
+                <p>打开系统<b>「快捷指令」→ 自动化 → + 特定时间</b>（如每天 22:00，选<b>「立即运行」</b>），只加下面 2 个动作，连 Wi-Fi 每天自动续满 7 天：</p>
+                <div class="shortcut-recipe">
+                  <div class="recipe-row">
+                    <span class="recipe-idx">01</span>
+                    <strong>StosVPN · Connect</strong>
+                    <em>打开本地通道</em>
+                  </div>
+                  <div class="recipe-row is-key">
+                    <span class="recipe-idx">02</span>
+                    <strong>SideStore · Refresh All Apps</strong>
+                    <em>自动续满 7 天 ✓</em>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </ol>
         </div>
 
-        <!-- ==================== TAB 2: PC SIDELOADLY (3 STEPS) ==================== -->
+        <!-- ==================== TAB 2: PC SIDELOADLY ==================== -->
         <div class="guide-panel" data-guide-panel="pc">
-          <article class="guide-step">
-            <div class="step-head">
-              <span class="step-num-badge">1</span>
-              <h4>电脑下好安装包与 Sideloadly</h4>
-            </div>
-            <p class="step-desc">点上方按钮把 <code>CampusBoard-1.0.0.ipa</code> 存到电脑「下载」文件夹，再免费装好 Sideloadly（Mac / Windows 通用）。</p>
-            <div class="step-links-row">
-              <a class="mini-guide-link is-bright-link" href="https://sideloadly.io/" target="_blank" rel="noopener">下载 Sideloadly ↗</a>
-            </div>
-          </article>
-
-          <article class="guide-step">
-            <div class="step-head">
-              <span class="step-num-badge">2</span>
-              <h4>连手机 → 拖入 .ipa → 勾 Wi-Fi 自动续签 → 点 Start</h4>
-            </div>
-            <p class="step-desc">插线连上 iPhone，把 <code>.ipa</code> 拖进 Sideloadly 左侧框，填自己免费 Apple ID，勾上 <b>Wi-Fi 自动续签</b> 点 <b>Start</b>，20 秒显示 <code>Done</code>。</p>
-            <div class="step-figure">
-              <svg viewBox="0 0 360 112" class="guide-svg" role="img" aria-label="Sideloadly 拖入安装并勾选 Wi-Fi 自动续签">
-                <rect x="6" y="8" width="348" height="96" rx="15" fill="rgba(10,14,22,0.88)" stroke="rgba(255,255,255,0.18)" />
-                <rect x="18" y="20" width="76" height="72" rx="12" fill="rgba(255,255,255,0.06)" stroke="#9ec5ff" stroke-dasharray="4 3" />
-                <text x="56" y="54" text-anchor="middle" fill="#fff" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace">.IPA</text>
-                <text x="56" y="72" text-anchor="middle" fill="#a6c9ff" font-size="9">拖进来</text>
-
-                <rect x="108" y="20" width="234" height="22" rx="7" fill="rgba(255,255,255,0.07)" />
-                <text x="118" y="34.5" fill="#fff" font-size="9.5">填入免费 Apple ID（识别到你的 iPhone）</text>
-
-                <rect x="108" y="48" width="234" height="22" rx="7" fill="rgba(158,197,255,0.16)" stroke="rgba(158,197,255,0.45)" />
-                <text x="118" y="62.5" fill="#d8ebff" font-size="9.5" font-weight="600">☑ 勾选 Wi-Fi 7 天自动续签</text>
-
-                <rect x="108" y="76" width="96" height="22" rx="11" fill="#ffffff" />
-                <text x="156" y="90.5" text-anchor="middle" fill="#08090d" font-size="9.5" font-weight="700">点 Start 安装</text>
-                <text x="216" y="90.5" fill="rgba(255,255,255,0.6)" font-size="9">显示 Done 完成 ✓</text>
-              </svg>
-            </div>
-          </article>
-
-          <article class="guide-step is-highlight">
-            <div class="step-head">
-              <span class="step-num-badge is-bright">3</span>
-              <h4>手机信任一次，之后同 Wi-Fi 自动续满 7 天</h4>
-            </div>
-            <p class="step-desc">iPhone 打开 <b>设置 → 通用 → VPN 与设备管理 → 信任</b>，并开启 <b>设置 → 隐私与安全性 → 开发者模式</b>。以后电脑和手机在同一 Wi-Fi 下会自动续签。</p>
-          </article>
+          <ol class="minimal-timeline">
+            <li class="tl-step">
+              <div class="tl-rail"><span class="tl-dot">1</span><span class="tl-line"></span></div>
+              <div class="tl-content">
+                <h4>电脑下载 .ipa 与 Sideloadly</h4>
+                <p>点上方下载 <code>CampusBoard-1.0.0.ipa</code>（默认在电脑「下载」文件夹），并免费安装 <b>Sideloadly</b>（Mac / Windows 通用）。</p>
+                <div class="inline-actions-clean">
+                  <a class="pill-soft is-light" href="https://sideloadly.io/" target="_blank" rel="noopener">前往 sideloadly.io ↗</a>
+                </div>
+              </div>
+            </li>
+            <li class="tl-step">
+              <div class="tl-rail"><span class="tl-dot">2</span><span class="tl-line"></span></div>
+              <div class="tl-content">
+                <h4>插线拖入，勾选 Wi-Fi 自动续签</h4>
+                <p>数据线连上 iPhone，把 <code>.ipa</code> 拖进 Sideloadly 左侧框，填入免费 Apple ID，勾选 <b>Wi-Fi 自动续签</b>点 <b>Start</b>，20 秒显示 <code>Done</code>。</p>
+                <div class="flow-strip">
+                  <div class="flow-node is-accent"><span class="flow-ico is-mono">IPA</span><span>拖进左侧框</span></div>
+                  <span class="flow-sep">→</span>
+                  <div class="flow-node"><span class="flow-ico">☑</span><span>勾 Wi-Fi 续签</span></div>
+                  <span class="flow-sep">→</span>
+                  <div class="flow-node"><span class="flow-ico">▶</span><span>点 Start</span></div>
+                </div>
+              </div>
+            </li>
+            <li class="tl-step is-last">
+              <div class="tl-rail"><span class="tl-dot is-bright">3</span></div>
+              <div class="tl-content">
+                <h4>手机信任一次，之后同 Wi-Fi 自动续签</h4>
+                <p>在 iPhone <b>设置 → 通用 → VPN 与设备管理</b> 点「信任」，并在 <b>隐私与安全性</b> 开启「开发者模式」。以后手机与电脑同 Wi-Fi 时自动续满 7 天。</p>
+              </div>
+            </li>
+          </ol>
         </div>
 
         <!-- ==================== TAB 3: TROLLSTORE / XCODE ==================== -->
         <div class="guide-panel" data-guide-panel="other">
-          <article class="guide-step">
-            <div class="step-head">
-              <span class="step-num-badge is-bright">∞</span>
-              <h4>TrollStore 巨魔 / 个人证书（纯手机 · 永久免签）</h4>
-            </div>
-            <p class="step-desc">如果你的 iPhone 装了 <b>TrollStore 巨魔</b>（或 ESign / Feather 证书）：点上方下载 <code>.ipa</code> 后，在「文件」App 点分享 → 选 TrollStore 一步安装，<b>永久有效无需 7 天续签</b>。</p>
-          </article>
-
-          <article class="guide-step">
-            <div class="step-head">
-              <span class="step-num-badge">⌘</span>
-              <h4>Mac Xcode 源码直装 / AltStore</h4>
-            </div>
-            <p class="step-desc">克隆 GitHub 仓库后用 Xcode 16+ 打开 <code>CampusBoard.xcodeproj</code> 选自己的 Team 按 <code>⌘R</code> 即可装机。</p>
-            <div class="step-links-row">
-              <a class="mini-guide-link is-bright-link" href="https://github.com/Dam-creator/CampusBoard" target="_blank" rel="noopener">GitHub 源码仓库 ↗</a>
-              <button type="button" class="mini-guide-link" data-scheme-launch="altstore">已有 AltStore · 一键加源 ↗</button>
-            </div>
-          </article>
+          <ol class="minimal-timeline">
+            <li class="tl-step">
+              <div class="tl-rail"><span class="tl-dot is-bright">∞</span><span class="tl-line"></span></div>
+              <div class="tl-content">
+                <h4>TrollStore 巨魔 · 纯手机永久免签</h4>
+                <p>下载 <code>.ipa</code> 后在「文件」App 点分享 → 选 <b>TrollStore</b>（或个人证书工具）一步安装，彻底无 7 天限制。</p>
+              </div>
+            </li>
+            <li class="tl-step is-last">
+              <div class="tl-rail"><span class="tl-dot">⌘</span></div>
+              <div class="tl-content">
+                <h4>Xcode 源码编译 / AltStore</h4>
+                <p>克隆 GitHub 公开源码，用 Xcode 16+ 打开 <code>CampusBoard.xcodeproj</code> 选自己的 Team 按 <code>⌘R</code> 即可装机。</p>
+                <div class="inline-actions-clean">
+                  <a class="pill-soft is-light" href="https://github.com/Dam-creator/CampusBoard" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
+                  <button type="button" class="pill-soft" data-scheme-launch="altstore">已有 AltStore · 一键加源 ↗</button>
+                </div>
+              </div>
+            </li>
+          </ol>
         </div>
 
-        <!-- Single Compact FAQ -->
-        <div class="guide-faq">
-          <details>
-            <summary>常见疑问：7 天忘了续签会丢数据吗？教务密码填哪一个？</summary>
-            <p>
-              • <b>不会丢数据</b>：过期打不开时千万别删 App，重新续签或覆盖安装即可恢复，待办与关注全部保留。<br />
-              • <b>教务密码</b>：填<b>北邮教务系统独立密码</b>（不是统一身份认证密码），本地加密直连学校，仅存手机 Keychain。
-            </p>
-          </details>
-        </div>
+        <!-- Subtle single-line FAQ footer -->
+        <details class="quiet-faq">
+          <summary>忘了续签会丢数据吗？教务密码填哪一个？</summary>
+          <p>
+            • <b>不会丢数据</b>：到期打不开时别删桌面图标，重新刷新签名或覆盖安装即可恢复，待办与关注全在。<br />
+            • <b>教务密码</b>：填<b>北邮教务系统独立密码</b>（非统一身份认证），本地加密直连学校，仅存手机 Keychain。
+          </p>
+        </details>
       </div>
     </div>
   </div>

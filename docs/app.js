@@ -688,6 +688,7 @@
     function selectGuideTab(key) {
       guideTabs.forEach((t) => t.classList.toggle("is-active", t.getAttribute("data-guide-tab") === key));
       guidePanels.forEach((p) => p.classList.toggle("is-active", p.getAttribute("data-guide-panel") === key));
+      sheetScroll?.scrollTo({ top: 0, behavior: "smooth" });
     }
     guideTabs.forEach((tab) => {
       tab.addEventListener("click", () => {
