@@ -1,0 +1,185 @@
+:root[data-campus-appearance] {
+    --campus-bg: #eceef0;
+    --campus-surface: #fff;
+    --campus-glass: rgba(255, 255, 255, .60);
+    --campus-edge: rgba(255, 255, 255, .91);
+    --campus-line: rgba(33, 39, 48, .16);
+    --campus-ink: #242831;
+    --campus-dim: #555d69;
+    --campus-shadow: 0 5px 16px -11px rgba(34, 43, 56, .35), inset 0 1px 0 var(--campus-edge);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-campus-appearance] {
+        --campus-bg: #18191c;
+        --campus-surface: #25272c;
+        --campus-glass: rgba(48, 50, 56, .83);
+        --campus-edge: rgba(255, 255, 255, .12);
+        --campus-line: rgba(255, 255, 255, .19);
+        --campus-ink: #f1f1f2;
+        --campus-dim: #b8bdc7;
+    }
+}
+
+:root[data-campus-appearance],
+:root[data-campus-appearance] body {
+    background: radial-gradient(ellipse at 10% 0%, var(--campus-surface), transparent 48%), var(--campus-bg) !important;
+    background-attachment: fixed !important;
+}
+
+:root[data-campus-appearance] header h1 {
+    color: var(--campus-ink);
+    font-size: 1.4rem;
+    line-height: 1.22;
+    letter-spacing: -.025em;
+}
+
+:root[data-campus-appearance] header:has(+ #psheet) .stats {
+    color: var(--campus-dim);
+}
+
+.campus-reorganized {
+    --campus-radius: 16px;
+}
+
+body:has(.campus-reorganized) header .hinttop,
+body:has(.campus-reorganized) #bkRefreshFab {
+    display: none !important;
+}
+
+.campus-search > #q {
+    appearance: none;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 45px;
+    padding: 0 13px;
+    border: 1px solid var(--campus-line);
+    border-radius: 14px;
+    background: var(--campus-glass);
+    color: var(--campus-ink);
+    box-shadow: var(--campus-shadow);
+    font: inherit;
+    font-size: 16px;
+}
+
+.campus-search > #q::placeholder { color: var(--campus-dim); }
+
+.campus-controls {
+    display: grid;
+    gap: 6px;
+    margin: 7px 0 9px;
+}
+
+.campus-disclosure {
+    border: 1px solid var(--campus-edge);
+    border-radius: var(--campus-radius);
+    background: var(--campus-glass);
+    box-shadow: var(--campus-shadow);
+    color: var(--campus-ink);
+}
+
+.campus-disclosure > summary {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 12px;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 620;
+}
+
+.campus-disclosure > summary::-webkit-details-marker { display: none; }
+
+.campus-disclosure > summary::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    margin-inline-start: auto;
+    margin-inline-end: 4px;
+    transform: rotate(45deg) translateY(-2px);
+}
+
+.campus-disclosure[open] > summary::after { transform: rotate(225deg); }
+
+.campus-disclosure[open] > summary { border-bottom: 1px solid var(--campus-line); }
+
+.campus-disclosure > :not(summary) { margin: 8px 10px; }
+
+.campus-applied {
+    border: 1px solid var(--campus-line);
+    border-radius: 999px;
+    padding: 1px 7px;
+    color: var(--campus-dim);
+    font-size: .77em;
+}
+
+#campus-filters .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: 0;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none;
+}
+
+#campus-filters .sel, #campus-filters .tglink {
+    min-height: 36px;
+    min-width: 0;
+}
+
+#campus-filters .marks .mrow { flex-wrap: wrap; }
+
+#campus-settings .wm.inhead {
+    align-items: flex-start;
+    margin: 8px 10px !important;
+    max-width: calc(100% - 20px);
+    color: var(--campus-dim);
+    opacity: 1;
+    text-align: start;
+}
+
+#campus-settings .wm.inhead :is(.wmrow, .qq) { white-space: normal; }
+
+.campus-reorganized #notice {
+    margin: 9px 0;
+    border-radius: 12px;
+}
+
+.campus-reorganized #hits { display: block; padding: 2px 4px; }
+
+:root[data-campus-appearance] #list > .card,
+:root[data-campus-appearance] #list > .skc {
+    background: linear-gradient(135deg, var(--campus-surface), var(--campus-glass)) !important;
+    border-top-color: var(--campus-edge) !important;
+    border-right-color: var(--campus-edge) !important;
+    border-bottom-color: var(--campus-edge) !important;
+    border-radius: 16px;
+    box-shadow: var(--campus-shadow);
+}
+
+:root[data-campus-appearance] :is(#tabbar, .page .sec, .dbox .dcard, .pbox, .btbox) {
+    background: var(--campus-glass) !important;
+    border-color: var(--campus-edge) !important;
+    box-shadow: var(--campus-shadow) !important;
+}
+
+:root[data-campus-appearance] :is(.dbox .dcard, .pbox, .btbox) {
+    background: var(--campus-surface) !important;
+    border-radius: 20px;
+}
+
+:root[data-campus-appearance] .page,
+:root[data-campus-appearance] body[data-pg]::before {
+    background: var(--campus-bg);
+}
+
+:root[data-campus-appearance] #tabbar a.on {
+    color: var(--campus-ink);
+    background: var(--campus-glass);
+}

@@ -1,0 +1,38 @@
+{
+  "name": "CampusBoard",
+  "identifier": "dev.johndan.campusboard.source",
+  "subtitle": "Native BUPT Campus Feed & Direct Academic Client for iOS",
+  "description": "Open-source SwiftUI iOS client for BUPT: 37 organized college and university channels, dual-source ETag delta sync, and direct AES-128 encrypted academic sync (timetable, exams, GPA).",
+  "iconURL": "https://dam-creator.github.io/CampusBoard/assets/icon.png",
+  "tintColor": "#141416",
+  "apiVersion": "v2",
+  "apps": [
+    {
+      "name": "校园信息台",
+      "bundleIdentifier": "dev.johndan.campusboard",
+      "developerName": "CampusBoard",
+      "subtitle": "BUPT channels, direct timetable, exams & GPA",
+      "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Aggregates 37 official university & college channels with ETag delta sync, connects directly to jwglweixin.bupt.edu.cn with local AES-128 encryption and iOS Keychain storage (zero third-party relay), and turns notices or exams into local tasks in one tap.",
+      "iconURL": "https://dam-creator.github.io/CampusBoard/assets/icon.png",
+      "tintColor": "#141416",
+      "category": "education",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "6",
+          "date": "2026-12-25T09:08:22Z",
+          "localizedDescription": "1.0.0: Native BUPT CampusBoard — 37 organized college & official channels, direct AES-128 encrypted academic sync (timetable grid, exam countdown & .ics export, GPA dashboard), ETag delta sync, and AirPointer liquid monochrome glass UI.",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-1.0.0.ipa",
+          "size": 1501282,
+          "sha256": "267a713e1614e6b9b501f1a0a8bd60f6f37c55da915de20858b19904eed55bbe",
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}

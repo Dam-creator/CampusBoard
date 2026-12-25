@@ -1,0 +1,10 @@
+.DS_Store
+DerivedData/
+build/
+*.xcuserdata/
+xcuserdata/
+*.xcuserstate
+LocalSigning.xcconfig
+.local-device-id
+distribution/
+核验/
