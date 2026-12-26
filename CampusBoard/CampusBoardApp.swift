@@ -22,10 +22,18 @@ struct CampusBoardApp: App {
     var body: some Scene {
         WindowGroup {
             TabView(selection: $navigation.tab) {
-                FeedView().tag(0).toolbar(.hidden, for: .tabBar)
-                ChannelsView().tag(1).toolbar(.hidden, for: .tabBar)
-                AcademicsView(requestedTab: $navigation.requestedAcademicsTab).tag(2).toolbar(.hidden, for: .tabBar)
-                ChecklistView().tag(3).toolbar(.hidden, for: .tabBar)
+                FeedView()
+                    .tabItem { Label("今日", systemImage: "square.grid.2x2") }
+                    .tag(0)
+                ChannelsView()
+                    .tabItem { Label("频道", systemImage: "globe") }
+                    .tag(1)
+                AcademicsView(requestedTab: $navigation.requestedAcademicsTab)
+                    .tabItem { Label("教务", systemImage: "calendar") }
+                    .tag(2)
+                ChecklistView()
+                    .tabItem { Label("待办", systemImage: "checkmark.square") }
+                    .tag(3)
             }
             .environmentObject(feed).environmentObject(channels).environmentObject(academics)
             .environmentObject(tasks).environmentObject(navigation)
@@ -53,36 +61,15 @@ struct CampusBoardApp: App {
     }
 }
 
-// Keep the bar on the root side of each NavigationStack so pushed articles own their bottom inset.
+/// Keeps the native iOS Liquid Glass TabView intact while applying unified monochrome glass canvas & ink.
 private struct CampusRoot: ViewModifier {
-    @EnvironmentObject private var nav: CampusNavigation
     @Environment(\.colorScheme) private var scheme
-    private let items = [("今日", "square.grid.2x2"), ("频道", "globe"), ("教务", "calendar"), ("待办", "checkmark.square")]
 
     func body(content: Content) -> some View {
-        content.background { CampusBackdrop() }
-            .overlay(alignment: .bottom) {
-                HStack(spacing: 0) {
-                    ForEach(items.indices, id: \.self) { index in
-                        let selected = index == nav.tab
-                        Button { nav.tab = index } label: {
-                            VStack(spacing: 3) {
-                                Image(systemName: items[index].1).font(.system(size: 17, weight: .medium))
-                                Text(items[index].0).font(.system(size: 10, weight: selected ? .bold : .medium))
-                            }
-                            .foregroundStyle(selected ? CampusPalette.ink(scheme) : CampusPalette.muted(scheme))
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(CampusPalette.ink(scheme).opacity(selected ? (scheme == .dark ? 0.11 : 0.065) : 0), in: Capsule())
-                            .contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                    }
-                }
-                .padding(4).frame(height: 56)
-                .background { CampusGlass(radius: 28, floating: true) }
-                .padding(.horizontal, 14).padding(.bottom, 5)
-            }
+        content
+            .background { CampusBackdrop() }
             .foregroundStyle(CampusPalette.ink(scheme), CampusPalette.muted(scheme))
-            .toolbar(.hidden, for: .navigationBar, .tabBar)
+            .toolbar(.hidden, for: .navigationBar)
     }
 }
 

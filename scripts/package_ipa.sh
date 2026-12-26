@@ -12,7 +12,7 @@ PROJECT="$PROJECT_DIR/CampusBoard.xcodeproj"
 DIST_DIR="$PROJECT_DIR/distribution"
 
 BASE_URL="${CAMPUSBOARD_BASE_URL:-https://dam-creator.github.io/CampusBoard}"
-RELEASE_NOTES="2.0.0: Pure Machined Titanium Light & Converged Smoked Titanium Dark dual-mode UI, High-Density Bento Home (next class + progress + exam/GPA + 3 inline checkable DDLs + 4-row hairline feed), 5 monochrome official channel squircles, single-hero Academics with 3-tier monochrome timetable & floating course bar, plus built-in live update checker."
+RELEASE_NOTES="2.1.0: Restored native iOS 26 Liquid Glass sliding tab bar, upgraded all Bento tiles & module cards with sculpted monochrome Liquid Glass refraction, added smart representative news cover photos underneath each headline card, and refined comfortable typography & breathing room across all tabs."
 PUBLISH_DOCS="yes"
 
 while [[ $# -gt 0 ]]; do

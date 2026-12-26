@@ -18,7 +18,7 @@ struct FeedView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: 15) {
                     CampusHeader(title: "今日邮苑", eyebrow: "第 \(academics.currentWeek) 周 · \(CampusTime.format(.now, "EEE")) · \(store.entries.count) 篇直连") {
                         Button {
                             withAnimation(.snappy) { searching.toggle(); filters.query = "" }
@@ -28,7 +28,7 @@ struct FeedView: View {
                             .accessibilityLabel("筛选与排序")
                         Button { sources = true } label: {
                             CampusRoundIcon(icon: store.message == nil ? "icloud" : "exclamationmark.icloud")
-                        }.accessibilityLabel("数据源管理")
+                        }.accessibilityLabel("服务与数据源")
                     }.buttonStyle(.plain)
                     if searching || !filters.query.isEmpty {
                         CampusSearch(query: $filters.query, prompt: "搜索资讯、学院与正文")
@@ -38,38 +38,37 @@ struct FeedView: View {
                     quickFilters
                     if let message = store.message { Button(message) { sources = true }.font(.footnote) }
                     FeedResults(filters: filters, channel: nil)
-                }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 92)
+                }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 26)
             }.campusRoot().scrollDismissesKeyboard(.interactively)
             .refreshable { await store.refresh() }
-            .toolbar(.hidden,for:.navigationBar)
-            .sheet(isPresented:$sources) { FeedSourcesView() }
-            .sheet(isPresented:$options) {
+            .sheet(isPresented: $sources) { FeedSourcesView() }
+            .sheet(isPresented: $options) {
                 NavigationStack {
                     Form {
-                        Picker("时间",selection:$filters.period) { ForEach(FeedPeriod.allCases) { Text($0.rawValue).tag($0) } }
-                        Picker("学分与学时",selection:$filters.credit) { ForEach(CreditTag.allCases,id:\.self) { Text($0.rawValue).tag($0) } }
-                        Picker("分组",selection:$filters.group) {
+                        Picker("时间", selection: $filters.period) { ForEach(FeedPeriod.allCases) { Text($0.rawValue).tag($0) } }
+                        Picker("学分与学时", selection: $filters.credit) { ForEach(CreditTag.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                        Picker("分组", selection: $filters.group) {
                             Text("全部").tag(ChannelGroup?.none)
-                            ForEach(ChannelGroup.allCases,id:\.self) { Text($0.rawValue).tag(Optional($0)) }
-                        }.onChange(of:filters.group) { filters.source = nil }
-                        Picker("公众号",selection:$filters.source) {
+                            ForEach(ChannelGroup.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+                        }.onChange(of: filters.group) { filters.source = nil }
+                        Picker("公众号", selection: $filters.source) {
                             Text("全部").tag(String?.none)
                             ForEach(store.channels.filter { filters.group == nil || filters.group == $0.group }) { Text($0.accountName).tag(Optional($0.id)) }
                         }
-                        Picker("排序",selection:$filters.newestFirst) { Text("最新优先").tag(true); Text("最早优先").tag(false) }
+                        Picker("排序", selection: $filters.newestFirst) { Text("最新优先").tag(true); Text("最早优先").tag(false) }
                     }.scrollContentBackground(.hidden).background { CampusBackdrop() }.navigationTitle("筛选与排序").navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement:.cancellationAction) { Button("重置") { filters = FeedFilters() } }
-                        ToolbarItem(placement:.confirmationAction) { Button("完成") { options = false } }
+                        ToolbarItem(placement: .cancellationAction) { Button("重置") { filters = FeedFilters() } }
+                        ToolbarItem(placement: .confirmationAction) { Button("完成") { options = false } }
                     }
-                }.presentationDetents([.medium,.large])
+                }.presentationDetents([.medium, .large])
             }
         }
     }
 
     private var quickFilters: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 Button {
                     let query = filters.query
                     filters = FeedFilters()
@@ -135,7 +134,7 @@ private struct HomeBento: View {
 
     var body: some View {
         GeometryReader { proxy in
-            HStack(spacing: 9) {
+            HStack(spacing: 11) {
                 Group {
                     if academics.active {
                         TimelineView(.everyMinute) { context in
@@ -143,14 +142,14 @@ private struct HomeBento: View {
                         }
                     } else { newsHero }
                 }
-                .frame(width: (proxy.size.width - 9) * 1.16 / 2.10)
-                VStack(spacing: 9) {
+                .frame(width: (proxy.size.width - 11) * 1.15 / 2.10)
+                VStack(spacing: 11) {
                     Button { nav.academics(1) } label: { examTile }
                     taskTile
                 }
             }.buttonStyle(.plain)
         }
-        .frame(height: tasks.pending.count >= 3 ? 236 : 222)
+        .frame(height: tasks.pending.count >= 3 ? 264 : 248)
         .task(id: store.revision) {
             let entries = store.entries
             let upcoming = await Task.detached(priority: .utility) {
@@ -176,19 +175,19 @@ private struct HomeBento: View {
         let days = slot.map { CampusTime.days(to: $0.start, from: now) } ?? 0
         let today = upcoming.filter { CampusTime.calendar.isDate($0.start, inSameDayAs: now) }
         let ink = CampusPalette.heroInk(scheme)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 3) {
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 4) {
                 CampusEyebrow(text: live ? "IN CLASS" : days > 0 ? "NEXT UP" : "NEXT CLASS")
                 Spacer(minLength: 0)
                 if let slot {
                     let minutes = Int(ceil(slot.start.timeIntervalSince(now) / 60))
                     HeroBadge(text: live ? "进行中" : days == 0 ? "\(minutes)m" : days == 1 ? "明日" : slot.course.weekday)
                 }
-            }.lineLimit(1).minimumScaleFactor(0.75)
+            }.lineLimit(1).minimumScaleFactor(0.78)
             if let slot {
-                Text(slot.course.name).font(.system(size: 18, weight: .bold)).lineLimit(2).padding(.top, 5)
+                Text(slot.course.name).font(.system(size: 20, weight: .bold)).lineLimit(2).padding(.top, 5)
                 Text([slot.course.location, slot.course.teacher].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
                 Spacer(minLength: 0)
                 let fraction = live ? now.timeIntervalSince(slot.start) / max(1, slot.end.timeIntervalSince(slot.start))
                                     : 1 - slot.start.timeIntervalSince(now) / (days == 0 ? 7200 : 604800)
@@ -198,27 +197,27 @@ private struct HomeBento: View {
                             Capsule().fill(scheme == .dark ? CampusPalette.pillFill(scheme) : ink)
                                 .frame(width: size.size.width * min(1, max(0.08, fraction)))
                         }
-                }.frame(height: 3)
+                }.frame(height: 3.5)
                 HStack {
-                    Text(slot.course.time).font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    Text(slot.course.time).font(.system(size: 13, weight: .semibold, design: .monospaced))
                     Spacer()
-                    Image(systemName: "arrow.up.right").font(.caption2)
+                    Image(systemName: "arrow.up.right").font(.footnote)
                 }
-                ink.opacity(0.14).frame(height: 0.5)
+                ink.opacity(0.15).frame(height: 0.5)
                 HStack(spacing: 4) {
                     Text(today.count > 1 ? "下节 · \(today[1].course.name)" : "本周共 \(courses.count) 节")
                         .lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 2)
                     Text(today.count > 1 ? today[1].course.start : CampusTime.format(slot.start, "M.d"))
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(.system(size: 11, design: .monospaced))
                 }
-                .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                .font(.system(size: 11.5)).foregroundStyle(.secondary)
             } else {
                 Text(courses.isEmpty ? "本周暂无课表" : "本周课程 \(courses.count) 节").font(.headline)
                 Spacer()
-                Text("查看周课表 ↗").font(.caption)
+                Text("查看周课表 ↗").font(.subheadline)
             }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).obsidian(16)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).obsidian(17)
     }
 
     private var newsHero: some View {
@@ -227,9 +226,9 @@ private struct HomeBento: View {
                 NavigationLink { FeedDetailView(entry: item) } label: {
                     VStack(alignment: .leading, spacing: 10) {
                         CampusEyebrow(text: "FOCUS · \(item.channel.shortName)").lineLimit(1)
-                        Text(item.title).font(.system(size: 16, weight: .bold)).lineSpacing(2).lineLimit(3)
+                        Text(item.title).font(.system(size: 17.5, weight: .bold)).lineSpacing(3).lineLimit(3)
                         Text([item.stamp, item.events.first?.location ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
                 }
             } else {
@@ -239,9 +238,9 @@ private struct HomeBento: View {
             }
             CampusPalette.heroInk(scheme).opacity(0.2).frame(height: 0.5)
             Button { nav.academics(0) } label: {
-                Text("连接北邮教务看课表 →").font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.8).padding(.vertical, 4)
+                Text("连接北邮教务看课表 →").font(.footnote.bold()).lineLimit(1).minimumScaleFactor(0.8).padding(.vertical, 4)
             }
-        }.frame(maxHeight: .infinity).obsidian(16)
+        }.frame(maxHeight: .infinity).obsidian(17)
     }
 
     private var examTile: some View {
@@ -252,7 +251,7 @@ private struct HomeBento: View {
         let cutoff = Date.now.addingTimeInterval(-7 * 86400)
         let count = active ? 0 : store.entries.prefix { ($0.date ?? .distantPast) >= cutoff }.count
         let urgency = days == 0 ? "今天" : "待考 \(data.upcoming.count)"
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text(active ? "最近考试" : "全站动态").foregroundStyle(.secondary)
                 Spacer()
@@ -260,54 +259,54 @@ private struct HomeBento: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(active ? (days.map(String.init) ?? (exam == nil ? "暂无" : "待定")) : "\(count)")
-                    .font(.system(size: 23, weight: .bold)).monospacedDigit()
+                    .font(.system(size: 26, weight: .bold)).monospacedDigit()
                 Text(active ? (days == nil ? "" : "天") : "篇 / 7 天").foregroundStyle(.secondary)
             }
             Text(active ? (exam.map { $0.name + ($0.seat.isEmpty ? "" : " · 座\($0.seat)") } ?? "暂无考试安排") : "\(store.channels.count) 频道 · ETag 直连")
                 .foregroundStyle(.secondary)
             CampusHairline()
             Text(active ? "GPA \(data.gpa) · 均分 \(data.average)" : "登录教务同步考试 →")
-                .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                .font(.system(size: 11, weight: .semibold)).monospacedDigit()
         }
-        .font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).glassCard(12)
+        .font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).glassCard(13)
     }
 
     private var taskTile: some View {
         let pending = tasks.pending
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 3) {
             Button { nav.tab = 3 } label: {
                 HStack {
                     Text("待办 DDL").foregroundStyle(.secondary)
                     Spacer()
                     Text("\(pending.count)").monospacedDigit().bold()
-                }.frame(height: 20).contentShape(Rectangle())
+                }.frame(height: 22).contentShape(Rectangle())
             }
             if pending.isEmpty {
                 if events.isEmpty {
-                    Button("暂无待办 · 去添加 +") { nav.tab = 3 }.frame(minHeight: 36)
+                    Button("暂无待办 · 去添加 +") { nav.tab = 3 }.frame(minHeight: 38)
                 }
                 ForEach(events) { entry in
                     NavigationLink { FeedDetailView(entry: entry) } label: {
-                        Label(entry.title, systemImage: "calendar").lineLimit(1).frame(height: 23)
+                        Label(entry.title, systemImage: "calendar").lineLimit(1).frame(height: 26)
                     }
                 }
             }
             ForEach(pending.prefix(3)) { task in
                 Button { tasks.toggle(task) } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "circle").font(.system(size: 13))
+                    HStack(spacing: 5) {
+                        Image(systemName: "circle").font(.system(size: 14))
                         Text(task.title).lineLimit(1).minimumScaleFactor(0.85)
                         Spacer(minLength: 0)
                         if let date = task.dueDate {
-                            Text(taskDueTag(date)).font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                            Text(taskDueTag(date)).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
                         }
-                    }.frame(height: 23).contentShape(Rectangle())
+                    }.frame(height: 26).contentShape(Rectangle())
                 }.accessibilityLabel("完成\(task.title)")
             }
-        }.font(.system(size: 11, weight: .medium))
+        }.font(.system(size: 12.5, weight: .medium))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.horizontal, 12).padding(.vertical, 8).background { CampusSurface(radius: 20) }
+            .padding(.horizontal, 13).padding(.vertical, 10).background { CampusSurface(radius: 22) }
     }
 }
 
@@ -330,7 +329,7 @@ struct FeedResults: View {
 
     var body: some View {
         let request = Request(revision: store.revision, filters: filters, followed: prefs.followedAccounts, primary: prefs.primaryCollege)
-        VStack(alignment: .leading, spacing: 9) {
+        LazyVStack(alignment: .leading, spacing: 13) {
             if revision != store.revision || (store.isLoading && store.entries.isEmpty) {
                 ProgressView().frame(maxWidth: .infinity).padding()
             } else if visible.isEmpty {
@@ -340,25 +339,21 @@ struct FeedResults: View {
                 HStack {
                     CampusEyebrow(text: channel?.shortName ?? (pinned != nil ? "我的学院 · 最新动态" : filters.newestFirst ? "校园 · 最新动态" : "校园 · 历史动态"))
                     Spacer()
-                    Text("全部 \(visible.count) 篇").font(.caption.monospacedDigit())
-                }.padding(.horizontal, 3)
-                LazyVStack(spacing: 0) {
-                    ForEach(visible) { entry in
-                        VStack(spacing: 0) {
-                            if entry.id != visible.first?.id { CampusHairline().padding(.horizontal, 14) }
-                            NavigationLink { FeedDetailView(entry: entry) } label: {
-                                FeedRow(entry: entry, pinned: pinned == entry.id)
-                            }.buttonStyle(.plain)
-                                .contextMenu {
-                                    Button("加入待办", systemImage: "plus.circle") { tasks.addFromFeed(entry: entry) }
-                                    Button("复制标题", systemImage: "doc.on.doc") { UIPasteboard.general.string = entry.title }
-                                    if let url = entry.url {
-                                        Link(destination: url) { Label("打开原文", systemImage: "arrow.up.right") }
-                                    }
-                                }
+                    Text("全部 \(visible.count) 篇").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                }.padding(.horizontal, 4).padding(.top, 2)
+                ForEach(visible) { entry in
+                    NavigationLink { FeedDetailView(entry: entry) } label: {
+                        FeedRow(entry: entry, pinned: pinned == entry.id)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("加入待办", systemImage: "plus.circle") { tasks.addFromFeed(entry: entry) }
+                        Button("复制标题", systemImage: "doc.on.doc") { UIPasteboard.general.string = entry.title }
+                        if let url = entry.url {
+                            Link(destination: url) { Label("打开原文", systemImage: "arrow.up.right") }
                         }
                     }
-                }.background { CampusSurface(radius: 22) }
+                }
             }
         }.task(id: request) {
             if !filters.query.isEmpty { try? await Task.sleep(for: .milliseconds(150)) }
@@ -381,27 +376,54 @@ struct FeedResults: View {
     }
 }
 
+/// Editorial news-headline Liquid Glass card with generous breathing room and representative cover image underneath.
 struct FeedRow: View {
     let entry: FeedEntry
     let pinned: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                Text(entry.channel.shortName).font(.system(size: 12, weight: .semibold))
-                CampusChip(text: pinned ? "置顶" : entry.credits.first?.rawValue ?? entry.topic?.rawValue ?? "动态",
-                           active: pinned || !entry.credits.isEmpty, small: true).fixedSize()
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                Text(entry.channel.shortName)
+                    .font(.system(size: 13.5, weight: .semibold))
+                CampusChip(
+                    text: pinned ? "置顶" : entry.credits.first?.rawValue ?? entry.topic?.rawValue ?? "动态",
+                    active: pinned || !entry.credits.isEmpty,
+                    small: true
+                ).fixedSize()
                 if let event = entry.events.first {
                     let label = event.location.isEmpty ? event.time : event.location
                     if !label.isEmpty { CampusChip(text: label, small: true).layoutPriority(-1) }
                 }
                 Spacer(minLength: 0)
-                Text(entry.stamp).font(.caption.monospaced()).foregroundStyle(.secondary).fixedSize()
+                Text(entry.stamp)
+                    .font(.system(size: 12.5, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
             }.lineLimit(1)
-            Text(entry.title).font(.system(size: 14.5, weight: .semibold)).lineSpacing(2).lineLimit(2)
+
+            Text(entry.title)
+                .font(.system(size: 17, weight: .semibold))
+                .lineSpacing(4)
+                .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
+
             if !entry.summary.isEmpty {
-                Text(entry.summary).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                Text(entry.summary)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(3)
+                    .lineLimit(2)
             }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10).padding(.horizontal, 14).contentShape(Rectangle())
+
+            if !entry.coverCandidates.isEmpty {
+                CampusCoverImage(candidates: entry.coverCandidates, height: 176)
+                    .padding(.top, 2)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 16)
+        .padding(.horizontal, 16)
+        .background { CampusSurface(radius: 22) }
+        .contentShape(Rectangle())
     }
 }

@@ -96,7 +96,7 @@ struct AcademicsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-                .padding(.bottom, 92)
+                .padding(.bottom, 26)
             }
             .campusRoot()
             .refreshable {
@@ -230,13 +230,13 @@ struct AcademicsView: View {
     private var identityStrip: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                HStack(spacing: 5) {
+                HStack(spacing: 6) {
                     Text(store.studentName.isEmpty ? "北邮同学" : store.studentName)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 14.5, weight: .bold))
                     Text("·")
                         .foregroundStyle(.secondary)
                     Text(store.data.term.isEmpty ? "第\(store.currentWeek)周" : "\(store.data.term) · 第\(store.currentWeek)周")
-                        .font(.system(size: 12))
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -244,29 +244,29 @@ struct AcademicsView: View {
                 Spacer(minLength: 6)
                 if store.isDemoMode {
                     Button("登录账号") { showsLogin = true }
-                        .font(.system(size: 11, weight: .semibold))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
+                        .font(.system(size: 12, weight: .semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
                         .foregroundStyle(CampusPalette.pillInk(scheme))
                         .background(CampusPalette.pillFill(scheme), in: Capsule())
                         .buttonStyle(.plain)
                 } else if store.sessionExpired {
                     Button("重登") { showsLogin = true }
-                        .font(.system(size: 11, weight: .semibold))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
+                        .font(.system(size: 12, weight: .semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
                         .foregroundStyle(CampusPalette.pillInk(scheme))
                         .background(CampusPalette.pillFill(scheme), in: Capsule())
                         .buttonStyle(.plain)
                 } else {
                     Text("直连 ✓")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 9)
-            .background { CampusSurface(radius: 14) }
+            .padding(.horizontal, 15)
+            .padding(.vertical, 11)
+            .background { CampusSurface(radius: 16, raised: true) }
             .onTapGesture { showsTermCalibration = true }
 
             if let msg = store.message {
@@ -450,16 +450,16 @@ struct AcademicsView: View {
                     HStack(spacing: 6) {
                         Circle()
                             .fill(CampusPalette.ink(scheme))
-                            .frame(width: 7, height: 7)
+                            .frame(width: 7.5, height: 7.5)
                         Text([course.name, course.period].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.system(size: 13.5, weight: .bold))
+                            .font(.system(size: 15, weight: .bold))
                             .lineLimit(1)
                     }
                     let meta = [course.location, course.teacher, course.credit.isEmpty ? "" : "\(course.credit) 学分"]
                         .filter { !$0.isEmpty }
                         .joined(separator: " · ")
                     Text(meta.isEmpty ? course.time : meta)
-                        .font(.system(size: 11))
+                        .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -471,15 +471,15 @@ struct AcademicsView: View {
             AddTaskButton(compact: true) {
                 tasks.addFromCourse(course: course, date: courseDate(for: course))
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 8)
             .foregroundStyle(CampusPalette.pillInk(scheme))
             .background(CampusPalette.pillFill(scheme), in: Capsule())
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background { CampusSurface(radius: 20, floating: true) }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 14)
+        .background { CampusSurface(radius: 22, raised: true, floating: true) }
     }
 
     // MARK: - Module 2: Exams
@@ -613,16 +613,16 @@ struct AcademicsView: View {
                         if index > 0 { CampusHairline().padding(.horizontal, 14) }
                         let left = exam.start.map { CampusTime.days(to: $0) }
                         HStack(alignment: .center, spacing: 10) {
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(exam.name)
-                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .font(.system(size: 16, weight: .semibold))
                                 let shortTime = exam.time.replacingOccurrences(of: #"^\d{4}-"#, with: "", options: .regularExpression)
                                 let detail = [shortTime, exam.place, exam.seat.isEmpty ? "" : "座\(exam.seat)"]
                                     .filter { !$0.isEmpty }
                                     .joined(separator: " · ")
                                 if !detail.isEmpty {
                                     Text(detail)
-                                        .font(.system(size: 11, design: .monospaced))
+                                        .font(.system(size: 12.5, design: .monospaced))
                                         .foregroundStyle(.secondary)
                                         .lineLimit(2)
                                 }
@@ -756,9 +756,9 @@ struct AcademicsView: View {
                     ForEach(Array(sortedGrades.enumerated()), id: \.element.id) { index, item in
                         if index > 0 { CampusHairline().padding(.horizontal, 14) }
                         HStack(alignment: .center, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text(item.name)
-                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .font(.system(size: 16, weight: .semibold))
                                     .lineLimit(1)
                                 let meta = [
                                     item.credit.isEmpty ? "" : "\(item.credit) 学分",
@@ -767,16 +767,16 @@ struct AcademicsView: View {
                                 ].filter { !$0.isEmpty }.joined(separator: " · ")
                                 if !meta.isEmpty {
                                     Text(meta)
-                                        .font(.system(size: 11))
+                                        .font(.system(size: 12.5))
                                         .foregroundStyle(.secondary)
                                 }
                             }
                             Spacer(minLength: 8)
                             Text(item.score.isEmpty ? "—" : item.score)
-                                .font(.system(size: 21, weight: .bold, design: .monospaced).monospacedDigit())
+                                .font(.system(size: 23, weight: .bold, design: .monospaced).monospacedDigit())
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
                     }
                 }
                 .background { CampusSurface(radius: 20) }
@@ -871,8 +871,8 @@ private struct TimetableGridView: View {
     private var maxPeriods: Int {
         max(10, courses.map { max($0.last, inferredStart($0) + 1) }.max() ?? 10)
     }
-    private let rowHeight: CGFloat = 38
-    private let axisWidth: CGFloat = 24
+    private let rowHeight: CGFloat = 37
+    private let axisWidth: CGFloat = 25
     private let labels = ["一", "二", "三", "四", "五", "六", "日"]
 
     private func dayNumberText(for date: Date) -> String {
@@ -974,14 +974,14 @@ private struct TimetableGridView: View {
                 Button { onTap(course) } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(course.name)
-                            .font(.system(size: days.count > 5 ? 9.5 : 11, weight: .bold))
+                            .font(.system(size: days.count > 5 ? 10.5 : 12, weight: .bold))
                             .lineLimit(span >= 2 ? 3 : 2)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                         if !course.location.isEmpty {
                             Text(course.location)
-                                .font(.system(size: days.count > 5 ? 8.5 : 9.5))
-                                .opacity(0.72)
+                                .font(.system(size: days.count > 5 ? 9 : 10.5))
+                                .opacity(0.75)
                                 .lineLimit(2)
                         }
                     }

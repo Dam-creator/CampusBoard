@@ -34,8 +34,8 @@ struct FeedDetailView:View {
                                 let url = entry.images[index]
                                 Button { preview = Photo(id:url) } label:{
                                     AsyncImage(url:url) { phase in
-                                        if let image = phase.image { image.resizable().grayscale(1).scaledToFill().frame(width:158,height:120).clipShape(RoundedRectangle(cornerRadius:16)) }
-                                        else if phase.error == nil { Color.primary.opacity(0.05).frame(width:158,height:120).clipShape(RoundedRectangle(cornerRadius:16)) }
+                                        if let image = phase.image { image.resizable().scaledToFill().frame(width:176,height:132).clipShape(RoundedRectangle(cornerRadius:16,style:.continuous)) }
+                                        else if phase.error == nil { Color.primary.opacity(0.05).frame(width:176,height:132).clipShape(RoundedRectangle(cornerRadius:16,style:.continuous)) }
                                     }
                                 }.buttonStyle(.plain)
                             }

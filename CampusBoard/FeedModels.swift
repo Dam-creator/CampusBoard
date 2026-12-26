@@ -139,6 +139,7 @@ struct FeedEntry: Identifiable {
     let date: Date?
     let url: URL?
     let images: [URL]
+    let coverCandidates: [URL]
     let events: [MapEvent]
     let topics: Set<FeedTopic>
     let credits: [CreditTag]
@@ -149,7 +150,9 @@ struct FeedEntry: Identifiable {
     init(id:String,title:String,channel:Channel,article:FeedPayload.Article,events:[MapEvent]) {
         self.id = id; self.title = title; self.channel = channel
         url = secureLink(article.url)
-        images = Array((article.imgs ?? []).lazy.compactMap(secureLink).prefix(8))
+        let allImages = Array((article.imgs ?? []).lazy.compactMap(secureLink).prefix(10))
+        images = Array(allImages.prefix(8))
+        coverCandidates = Self.pickCoverCandidates(from: allImages)
         if let ts = article.ts, ts > 0 { date = Date(timeIntervalSince1970:ts > 1e11 ? ts / 1000 : ts) }
         else { date = CampusTime.parse(article.time) }
         self.events = events.sorted { ($0.start_at ?? "") < ($1.start_at ?? "") }
@@ -170,6 +173,27 @@ struct FeedEntry: Identifiable {
         if channel.accountName == "志愿北邮" { matches.insert(.volunteer) }
         if !events.isEmpty { matches.insert(.event) }
         topics = matches
+    }
+
+    /// Prioritizes real representative article photos (JPG first, then non-GIF PNG, avoiding footer QR codes and decorative GIF strips).
+    private static func pickCoverCandidates(from urls: [URL]) -> [URL] {
+        guard !urls.isEmpty else { return [] }
+        let pool = urls.count >= 4 ? Array(urls.dropLast()) : urls
+        func rank(_ url: URL) -> Int {
+            let s = url.absoluteString.lowercased()
+            if s.contains("_gif/") || s.contains("wx_fmt=gif") || s.hasSuffix(".gif") { return 3 }
+            if s.contains("_jpg/") || s.contains("wx_fmt=jpeg") || s.contains("wx_fmt=jpg") || s.hasSuffix(".jpg") || s.hasSuffix(".jpeg") { return 0 }
+            if s.contains("_png/") || s.contains("wx_fmt=png") || s.hasSuffix(".png") { return 1 }
+            return 2
+        }
+        let ranked = pool.enumerated()
+            .filter { rank($0.element) < 3 }
+            .sorted { a, b in
+                let ra = rank(a.element), rb = rank(b.element)
+                return ra != rb ? ra < rb : a.offset < b.offset
+            }
+            .map(\.element)
+        return Array(ranked.prefix(4))
     }
 }
 

@@ -44,13 +44,13 @@ struct ChecklistView: View {
                     .buttonStyle(.plain).accessibilityLabel("添加带截止时间的待办")
             }
             HStack {
-                TextField("快速添加待办", text: $draft).font(.subheadline).focused($focused)
-                    .submitLabel(.done).onSubmit(addTask).padding(.leading, 10)
+                TextField("快速添加待办", text: $draft).font(.body).focused($focused)
+                    .submitLabel(.done).onSubmit(addTask).padding(.leading, 12)
                 Button(action: addTask) {
-                    Image(systemName: "plus").font(.headline).frame(width: 36, height: 36)
+                    Image(systemName: "plus").font(.headline).frame(width: 38, height: 38)
                         .foregroundStyle(CampusPalette.pillInk(scheme)).background(CampusPalette.pillFill(scheme), in: Circle())
                 }.buttonStyle(.plain).accessibilityLabel("添加待办")
-            }.glassCard(7)
+            }.glassCard(8)
             List {
                 if taskStore.tasks.isEmpty {
                     ContentUnavailableView("还没有待办", systemImage: "checklist", description: Text("输入事项后按回车，或从课表和资讯加入待办。"))
@@ -59,7 +59,7 @@ struct ChecklistView: View {
                 taskRows("未完成", pending)
                 taskRows("已完成", completed)
             }.listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively)
-                .contentMargins(.bottom, 92, for: .scrollContent)
+                .contentMargins(.bottom, 26, for: .scrollContent)
         }
         .padding(.horizontal, 16).padding(.top, 10).campusRoot()
         .sheet(item: $editingTask) { task in
@@ -82,28 +82,33 @@ struct ChecklistView: View {
                     }.buttonStyle(.plain).accessibilityLabel(task.isComplete ? "标为未完成" : "标为已完成")
                     Button { editingTask = task } label: {
                         HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(task.title).font(.subheadline.weight(.semibold)).strikethrough(task.isComplete)
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(task.title).font(.system(size: 16, weight: .semibold)).strikethrough(task.isComplete)
                                     .foregroundStyle(task.isComplete ? CampusPalette.muted(scheme) : CampusPalette.ink(scheme))
                                 let meta = [task.sourceLabel, task.dueDate.map { CampusTime.format($0, "M.d HH:mm") }]
                                     .compactMap { $0 }.joined(separator: " · ")
-                                if !meta.isEmpty { Text(meta).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                                if !meta.isEmpty { Text(meta).font(.footnote.monospacedDigit()).foregroundStyle(.secondary) }
                             }
                             Spacer()
                             if let date = task.dueDate, !task.isComplete {
                                 CampusChip(text: taskDueTag(date), active: CampusTime.days(to: date) <= 0, small: true)
                                     .monospacedDigit()
                             }
-                        }.frame(minHeight: 44).contentShape(Rectangle())
+                        }.frame(minHeight: 48).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
-                .padding(.vertical, 6).padding(.trailing, 14)
+                .padding(.vertical, 9).padding(.trailing, 15)
                 .overlay(alignment: .bottom) { if !last { CampusHairline().padding(.horizontal, 14) } }
                 .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
                 .listRowBackground(
-                    UnevenRoundedRectangle(topLeadingRadius: first ? 20 : 0, bottomLeadingRadius: last ? 20 : 0,
-                                           bottomTrailingRadius: last ? 20 : 0, topTrailingRadius: first ? 20 : 0)
-                        .fill(CampusPalette.surface(scheme))
+                    UnevenRoundedRectangle(topLeadingRadius: first ? 22 : 0, bottomLeadingRadius: last ? 22 : 0,
+                                           bottomTrailingRadius: last ? 22 : 0, topTrailingRadius: first ? 22 : 0)
+                        .fill(.ultraThinMaterial)
+                        .overlay {
+                            UnevenRoundedRectangle(topLeadingRadius: first ? 22 : 0, bottomLeadingRadius: last ? 22 : 0,
+                                                   bottomTrailingRadius: last ? 22 : 0, topTrailingRadius: first ? 22 : 0)
+                                .fill(CampusPalette.surface(scheme).opacity(scheme == .dark ? 0.62 : 0.72))
+                        }
                 )
                 .swipeActions { Button("删除", role: .destructive) { taskStore.delete(task) }.tint(.gray) }
                 .accessibilityAction(named: Text("删除")) { taskStore.delete(task) }

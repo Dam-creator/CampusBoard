@@ -47,10 +47,10 @@ struct ChannelsView: View {
                         if !query.isEmpty { ContentUnavailableView.search(text: query) }
                         else { ContentUnavailableView("还没有关注频道", systemImage: "star", description: Text("轻点频道右上角的星标即可关注。")) }
                     }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible())], spacing: 11) {
                         ForEach(items) { channel in ChannelTile(channel: channel) }
                     }
-                }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 92)
+                }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 26)
             }.scrollDismissesKeyboard(.interactively).campusRoot()
         }
     }
@@ -66,14 +66,14 @@ struct ChannelsView: View {
                 }
                 if index > 0 { Spacer(minLength: 0) }
                 NavigationLink { ChannelDetailView(channel: channel) } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: info.2).font(.system(size: 18, weight: .medium))
-                            .frame(width: 46, height: 46).background { CampusGlass(radius: 15) }
+                    VStack(spacing: 7) {
+                        Image(systemName: info.2).font(.system(size: 19, weight: .medium))
+                            .frame(width: 50, height: 50).background { CampusGlass(radius: 16, raised: true) }
                             .overlay(alignment: .topTrailing) {
-                                if recent { Circle().frame(width: 6, height: 6).padding(5) }
+                                if recent { Circle().frame(width: 6.5, height: 6.5).padding(5) }
                             }
-                        Text(info.1).font(.system(size: 11, weight: .semibold))
-                    }.frame(minWidth: 52)
+                        Text(info.1).font(.system(size: 12, weight: .semibold))
+                    }.frame(minWidth: 56)
                 }.buttonStyle(.plain).accessibilityLabel(info.1 + (recent ? "，近两天有更新" : ""))
             }
         }.padding(.horizontal, 3)
@@ -89,13 +89,13 @@ struct ChannelsView: View {
                     Spacer()
                     HeroBadge(text: count > 0 ? "今日 +\(count)" : "\(entries.count) 篇")
                 }
-                Text(primary.accountName).font(.system(size: 16, weight: .bold))
+                Text(primary.accountName).font(.system(size: 18, weight: .bold))
                 HStack {
                     Text("最新：\(entries.first?.title ?? "暂无动态")").lineLimit(1)
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.right")
-                }.font(.caption).foregroundStyle(.secondary)
-            }.obsidian(16)
+                }.font(.footnote).foregroundStyle(.secondary)
+            }.obsidian(18)
         }.buttonStyle(.plain).contextMenu {
             Menu("选择主学院") {
                 ForEach(store.channels.filter { $0.group == .college }) { item in
@@ -117,11 +117,11 @@ private struct ChannelTile: View {
         let today = entries.first?.date.map(CampusTime.calendar.isDateInToday) ?? false
         let following = prefs.followedAccounts.contains(channel.id)
         NavigationLink { ChannelDetailView(channel: channel) } label: {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 8) {
                 CampusChip(text: today ? "今日新发" : "\(entries.count) 篇", active: today, small: true)
-                Text(channel.shortName).font(.system(size: 16, weight: .bold)).lineLimit(1)
-                Text(entries.first?.title ?? "暂无动态").font(.caption).lineLimit(1).foregroundStyle(.secondary)
-            }.glassCard(12)
+                Text(channel.shortName).font(.system(size: 17, weight: .bold)).lineLimit(1)
+                Text(entries.first?.title ?? "暂无动态").font(.footnote).lineLimit(2, reservesSpace: true).foregroundStyle(.secondary)
+            }.glassCard(14)
         }.buttonStyle(.plain).overlay(alignment: .topTrailing) {
             Button { prefs.toggle(channel) } label: {
                 Image(systemName: following ? "star.fill" : "star").font(.system(size: 14))
@@ -153,7 +153,7 @@ struct ChannelDetailView:View {
                 CampusSearch(query:$filters.query,prompt:"搜索本频道")
                 FeedResults(filters:filters,channel:channel)
             }.padding(16)
-        }.toolbar(.hidden, for: .tabBar).navigationTitle(channel.shortName).navigationBarTitleDisplayMode(.inline).background { CampusBackdrop() }
+        }.navigationTitle(channel.shortName).navigationBarTitleDisplayMode(.inline).background { CampusBackdrop() }
     }
 }
 
