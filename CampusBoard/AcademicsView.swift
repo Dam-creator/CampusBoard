@@ -12,8 +12,26 @@ private enum GradeOrder: String, CaseIterable {
     case original = "默认", score = "分数优先", credit = "学分优先"
 }
 
+private struct CourseNotebookTarget: Identifiable {
+    let id = UUID()
+    let course: Course
+    let date: Date
+
+    var meta: CourseEntryMeta {
+        CourseEntryMeta(
+            id: CourseNotebookStore.normalizeCourseKey(course.name),
+            name: course.name.trimmingCharacters(in: .whitespacesAndNewlines),
+            teacher: course.teacher,
+            location: course.location,
+            credit: course.credit,
+            isCustom: false
+        )
+    }
+}
+
 struct AcademicsView: View {
     @EnvironmentObject private var store: AcademicsStore
+    @EnvironmentObject private var notebooks: CourseNotebookStore
     @EnvironmentObject private var tasks: TaskStore
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var scheme
@@ -26,6 +44,7 @@ struct AcademicsView: View {
     @State private var gradeOrder: GradeOrder = .original
     @State private var showsLogin = false
     @State private var highlightedCourseID: UUID?
+    @State private var notebookTarget: CourseNotebookTarget?
     @State private var detailCourse: Course?
     @State private var showsTermCalibration = false
     @State private var showsPortalServices = true
@@ -64,6 +83,10 @@ struct AcademicsView: View {
     private func courseDate(for course: Course) -> Date? {
         guard (1...7).contains(course.day) else { return nil }
         return store.date(forWeek: store.week, weekday: course.day)
+    }
+
+    private func openNotebook(for course: Course) {
+        notebookTarget = CourseNotebookTarget(course: course, date: courseDate(for: course) ?? .now)
     }
 
     private func tabTitle(_ item: AcademicsTab) -> String {
@@ -110,6 +133,17 @@ struct AcademicsView: View {
             .sheet(item: $detailCourse) { course in
                 CourseDetailSheet(course: course, date: courseDate(for: course))
             }
+            .sheet(item: $notebookTarget) { target in
+                NavigationStack {
+                    CourseNotebookView(
+                        course: target.meta,
+                        initialSessionDate: target.date,
+                        courseDetail: target.course,
+                        isModalSheet: true
+                    )
+                }
+                .environmentObject(notebooks)
+            }
             .sheet(isPresented: $showsTermCalibration) {
                 TermStartCalibrationSheet()
             }
@@ -133,6 +167,9 @@ struct AcademicsView: View {
             }
             .onChange(of: requestedTab) { _, _ in
                 consumeRequestedTab()
+            }
+            .onChange(of: store.week) { _, _ in
+                highlightedCourseID = nil
             }
             .onChange(of: store.active) { _, active in
                 showsPortalServices = !active
@@ -416,16 +453,14 @@ struct AcademicsView: View {
                     days: showFullWeek ? Array(1...7) : Array(1...5),
                     monthLabel: store.weekMonthLabel(store.week),
                     highlightedID: activeCourse?.id,
+                    selectedID: highlightedCourseID,
                     dateForDay: { store.date(forWeek: store.week, weekday: $0) },
                     isToday: { store.isToday(week: store.week, weekday: $0) },
                     onTap: { course in
                         withAnimation(.snappy(duration: 0.2)) {
-                            if highlightedCourseID == course.id {
-                                detailCourse = course
-                            } else {
-                                highlightedCourseID = course.id
-                            }
+                            highlightedCourseID = course.id
                         }
+                        openNotebook(for: course)
                     }
                 )
 
@@ -437,29 +472,38 @@ struct AcademicsView: View {
                     courses: weekCourses,
                     dateForDay: { store.date(forWeek: store.week, weekday: $0) },
                     isToday: { store.isToday(week: store.week, weekday: $0) },
-                    onSelect: { detailCourse = $0 }
+                    onSelect: openNotebook(for:)
                 )
             }
         }
     }
 
     private func floatingCourseBar(_ course: Course) -> some View {
-        HStack(spacing: 10) {
-            Button { detailCourse = course } label: {
+        HStack(spacing: 8) {
+            Button { openNotebook(for: course) } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Circle()
                             .fill(CampusPalette.ink(scheme))
                             .frame(width: 7.5, height: 7.5)
                         Text([course.name, course.period].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.system(size: 14.5, weight: .bold))
                             .lineLimit(1)
+                        HStack(spacing: 2) {
+                            Text("笔记")
+                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                        }
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7).padding(.vertical, 2.5)
+                        .background(CampusPalette.tonal(scheme), in: Capsule())
+                        .fixedSize()
                     }
                     let meta = [course.location, course.teacher, course.credit.isEmpty ? "" : "\(course.credit) 学分"]
                         .filter { !$0.isEmpty }
                         .joined(separator: " · ")
                     Text(meta.isEmpty ? course.time : meta)
-                        .font(.system(size: 12.5))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -467,19 +511,30 @@ struct AcademicsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityHint("打开这节课的课堂笔记、作业和随心记")
+
+            Button { detailCourse = course } label: {
+                Image(systemName: "info.circle")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("课程详情")
 
             AddTaskButton(compact: true) {
                 tasks.addFromCourse(course: course, date: courseDate(for: course))
             }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
             .foregroundStyle(CampusPalette.pillInk(scheme))
             .background(CampusPalette.pillFill(scheme), in: Capsule())
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 14)
-        .background { CampusSurface(radius: 22, raised: true, floating: true) }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background { CampusSurface(radius: 20, raised: true, floating: true) }
     }
 
     // MARK: - Module 2: Exams
@@ -864,6 +919,7 @@ private struct TimetableGridView: View {
     let days: [Int]
     let monthLabel: String
     let highlightedID: UUID?
+    let selectedID: UUID?
     let dateForDay: (Int) -> Date
     let isToday: (Int) -> Bool
     let onTap: (Course) -> Void
@@ -871,7 +927,7 @@ private struct TimetableGridView: View {
     private var maxPeriods: Int {
         max(10, courses.map { max($0.last, inferredStart($0) + 1) }.max() ?? 10)
     }
-    private let rowHeight: CGFloat = 37
+    private let rowHeight: CGFloat = 36
     private let axisWidth: CGFloat = 25
     private let labels = ["一", "二", "三", "四", "五", "六", "日"]
 
@@ -970,6 +1026,7 @@ private struct TimetableGridView: View {
                 let top = CGFloat(start - 1) * rowHeight + 2
                 let height = max(36, span * rowHeight - 4)
                 let tileTier = tier(for: course)
+                let selected = selectedID == course.id
 
                 Button { onTap(course) } label: {
                     VStack(alignment: .leading, spacing: 3) {
@@ -993,9 +1050,16 @@ private struct TimetableGridView: View {
                     .overlay {
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
                             .strokeBorder(tileBorder(tileTier), lineWidth: tileTier == .primary && scheme == .dark ? 0.9 : 0.7)
+                        if selected {
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .inset(by: 2)
+                                .strokeBorder(CampusPalette.heroInk(scheme).opacity(0.65), lineWidth: 1.2)
+                        }
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityHint("打开这节课的课堂笔记、作业和随心记")
                 .offset(y: top)
             }
         }

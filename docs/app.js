@@ -618,7 +618,7 @@
     const closeUpdateBtns = document.querySelectorAll("[data-close-update]");
     const shaEl = document.getElementById("sha256-value");
 
-    let liveIpaName = "CampusBoard-2.1.0.ipa";
+    let liveIpaName = "CampusBoard-2.2.0.ipa";
 
     function openModal() {
       closeUpdateModal();

@@ -12,7 +12,7 @@ PROJECT="$PROJECT_DIR/CampusBoard.xcodeproj"
 DIST_DIR="$PROJECT_DIR/distribution"
 
 BASE_URL="${CAMPUSBOARD_BASE_URL:-https://dam-creator.github.io/CampusBoard}"
-RELEASE_NOTES="2.1.0: Restored native iOS 26 Liquid Glass sliding tab bar, upgraded all Bento tiles & module cards with sculpted monochrome Liquid Glass refraction, added smart representative news cover photos underneath each headline card, and refined comfortable typography & breathing room across all tabs."
+RELEASE_NOTES="2.2.0: Added Course Notebooks (笔记) hub & 3-tab per-course workspace (课堂笔记, 作业, 随心记) directly reachable by tapping any day's class in Timetable, with camera capture, Photos import, two-way iPhone system album sync, remembered class-date grouping, and 1-tap customizable My College picker across all 20 BUPT colleges."
 PUBLISH_DOCS="yes"
 
 while [[ $# -gt 0 ]]; do
@@ -156,7 +156,7 @@ source = {
         {
             "title": f"CampusBoard {ver} Released",
             "identifier": f"release-{ver}-{build}",
-            "caption": "Pure Titanium Light, Smoked Titanium Dark & High-Density Bento Home.",
+            "caption": "Course Notebooks with two-way Photos album sync, remembered class-date grouping, and 1-tap My College selector.",
             "date": dt,
             "tintColor": "#1C1E24",
             "notify": True,

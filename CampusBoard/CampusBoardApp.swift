@@ -15,6 +15,7 @@ struct CampusBoardApp: App {
     @StateObject private var feed = FeedStore()
     @StateObject private var channels = ChannelPreferences()
     @StateObject private var academics = AcademicsStore()
+    @StateObject private var notebooks = CourseNotebookStore()
     @StateObject private var navigation = CampusNavigation()
     @StateObject private var tasks = TaskStore(defaults: demo ? UserDefaults(suiteName: "CampusBoard.Demo")! : .standard)
     private static let demo = ProcessInfo.processInfo.arguments.contains("-demo-academics")
@@ -31,17 +32,21 @@ struct CampusBoardApp: App {
                 AcademicsView(requestedTab: $navigation.requestedAcademicsTab)
                     .tabItem { Label("教务", systemImage: "calendar") }
                     .tag(2)
+                NotebooksHubView()
+                    .tabItem { Label("笔记", systemImage: "book.pages") }
+                    .tag(3)
                 ChecklistView()
                     .tabItem { Label("待办", systemImage: "checkmark.square") }
-                    .tag(3)
+                    .tag(4)
             }
             .environmentObject(feed).environmentObject(channels).environmentObject(academics)
-            .environmentObject(tasks).environmentObject(navigation)
+            .environmentObject(notebooks).environmentObject(tasks).environmentObject(navigation)
             .environment(\.locale, Locale(identifier: "zh_CN"))
             .tint(.primary)
             .task {
                 if Self.demo {
                     academics.preview()
+                    notebooks.seedDemoContentIfNeeded(academics: academics)
                     if tasks.tasks.isEmpty {
                         tasks.save(CampusTask(title: "模电实验报告", dueDate: .now, sourceKind: .manual))
                         tasks.save(CampusTask(title: "创新学分申报", dueDate: .now.addingTimeInterval(86400), sourceKind: .manual))
@@ -53,6 +58,9 @@ struct CampusBoardApp: App {
                     }
                     if let idx = args.firstIndex(of: "-demo-acad"), idx + 1 < args.count, let a = Int(args[idx + 1]) {
                         navigation.academics(a)
+                    }
+                    if args.contains("-demo-open-course") {
+                        navigation.tab = 3
                     }
                 }
                 await feed.load()

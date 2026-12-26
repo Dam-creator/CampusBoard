@@ -1,10 +1,17 @@
 import SwiftUI
 
+private extension FeedStore {
+    // FeedStore.channels uses ChannelCatalog.all until the first snapshot arrives.
+    var colleges: [Channel] { channels.filter { $0.group == .college } }
+}
+
 struct ChannelsView: View {
     @EnvironmentObject private var store: FeedStore
     @EnvironmentObject private var prefs: ChannelPreferences
+    @Environment(\.colorScheme) private var scheme
     @State private var query = ""
     @State private var searching = false
+    @State private var showsCollegePicker = false
     @State private var group: ChannelGroup? = .college
     private let shortcuts = [
         ("北京邮电大学", "官微", "building.columns.fill"), ("北邮微教务", "微教务", "calendar"),
@@ -52,6 +59,7 @@ struct ChannelsView: View {
                     }
                 }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 26)
             }.scrollDismissesKeyboard(.interactively).campusRoot()
+            .sheet(isPresented: $showsCollegePicker) { PrimaryCollegePickerSheet() }
         }
     }
 
@@ -82,28 +90,125 @@ struct ChannelsView: View {
     private var college: some View {
         let entries = store.entries(for: primary)
         let count = entries.filter { $0.date.map(CampusTime.calendar.isDateInToday) ?? false }.count
-        return NavigationLink { ChannelDetailView(channel: primary) } label: {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack {
-                    CampusEyebrow(text: "MY COLLEGE · \(primary.shortName)")
-                    Spacer()
-                    HeroBadge(text: count > 0 ? "今日 +\(count)" : "\(entries.count) 篇")
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                CampusEyebrow(text: "MY COLLEGE · \(primary.shortName)")
+                    .lineLimit(2).minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HeroBadge(text: count > 0 ? "今日 +\(count)" : "\(entries.count) 篇").fixedSize()
+                Button { showsCollegePicker = true } label: {
+                    HStack(spacing: 5) {
+                        Text(prefs.hasExplicitPrimaryCollege ? "切换学院" : "设置学院")
+                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(CampusPalette.heroInk(scheme))
+                    .padding(.horizontal, 11).padding(.vertical, 7)
+                    .background(.white.opacity(0.21), in: Capsule())
+                    .overlay { Capsule().strokeBorder(.white.opacity(0.38), lineWidth: 0.8) }
+                    .frame(minHeight: 44).contentShape(Rectangle())
                 }
-                Text(primary.accountName).font(.system(size: 18, weight: .bold))
-                HStack {
-                    Text("最新：\(entries.first?.title ?? "暂无动态")").lineLimit(1)
-                    Spacer(minLength: 0)
-                    Image(systemName: "arrow.right")
-                }.font(.footnote).foregroundStyle(.secondary)
-            }.obsidian(18)
-        }.buttonStyle(.plain).contextMenu {
+                .buttonStyle(.plain).fixedSize()
+                .accessibilityLabel(prefs.hasExplicitPrimaryCollege ? "切换学院" : "设置我的学院")
+            }
+            NavigationLink { ChannelDetailView(channel: primary) } label: {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(primary.accountName).font(.system(size: 18, weight: .bold))
+                    HStack {
+                        Text("最新：\(entries.first?.title ?? "暂无动态")").lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.right")
+                    }.font(.footnote).foregroundStyle(.secondary)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }.obsidian(18).contextMenu {
             Menu("选择主学院") {
-                ForEach(store.channels.filter { $0.group == .college }) { item in
-                    Button(item.accountName) { if prefs.primaryCollege != item.id { prefs.choose(item) } }
+                ForEach(store.colleges) { item in
+                    Button(item.accountName) { prefs.setPrimaryCollege(item) }
                 }
             }
             Button(prefs.followedAccounts.contains(primary.id) ? "取消关注" : "关注学院") { prefs.toggle(primary) }
         }
+    }
+}
+
+private struct PrimaryCollegePickerSheet: View {
+    @EnvironmentObject private var store: FeedStore
+    @EnvironmentObject private var prefs: ChannelPreferences
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var search = ""
+
+    private var results: [Channel] {
+        let query = search.lowercased().filter { !$0.isWhitespace }
+        return store.colleges.filter { channel in
+            if channel.matches(search) { return true }
+            // Channel.matches includes initials. Also accept full pinyin with or without spaces.
+            guard query.count >= 3, query.allSatisfy({ $0.isASCII && $0.isLetter }) else { return false }
+            let names = "\(channel.accountName) \(channel.shortName) \(channel.aliases)"
+            let pinyin = names.applyingTransform(.mandarinToLatin, reverse: false)?
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                .filter { !$0.isWhitespace }
+            return pinyin?.contains(query) == true
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                CampusSearch(query: $search, prompt: "搜索学院名称、简称或拼音")
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                ScrollView {
+                    let items = results
+                    if items.isEmpty {
+                        ContentUnavailableView.search(text: search)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(items) { channel in
+                                if channel.id != items.first?.id { CampusHairline().padding(.leading, 64) }
+                                collegeRow(channel)
+                            }
+                        }.glassCard(0).padding(.horizontal, 16).padding(.vertical, 6)
+                    }
+                }.scrollDismissesKeyboard(.interactively)
+            }
+            .foregroundStyle(CampusPalette.ink(scheme), CampusPalette.muted(scheme))
+            .background { CampusBackdrop() }
+            .navigationTitle("选择我的学院")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+            }
+        }.tint(CampusPalette.ink(scheme))
+    }
+
+    private func collegeRow(_ channel: Channel) -> some View {
+        let entries = store.entries(for: channel)
+        let selected = prefs.primaryCollege == channel.id
+        return Button {
+            prefs.setPrimaryCollege(channel)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: channel.icon)
+                    .font(.system(size: 17, weight: .medium))
+                    .frame(width: 38, height: 38)
+                    .background { CampusGlass(radius: 19, raised: true).clipShape(Circle()) }
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(channel.accountName).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    Text("\(channel.shortName) · \(entries.count) 篇")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    Text(entries.first?.title ?? "暂无动态")
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if selected {
+                    Image(systemName: "checkmark.circle.fill").font(.title3).accessibilityHidden(true)
+                }
+            }.padding(14).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

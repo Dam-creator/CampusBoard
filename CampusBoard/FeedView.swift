@@ -275,7 +275,7 @@ private struct HomeBento: View {
     private var taskTile: some View {
         let pending = tasks.pending
         return VStack(alignment: .leading, spacing: 3) {
-            Button { nav.tab = 3 } label: {
+            Button { nav.tab = 4 } label: {
                 HStack {
                     Text("待办 DDL").foregroundStyle(.secondary)
                     Spacer()
@@ -284,7 +284,7 @@ private struct HomeBento: View {
             }
             if pending.isEmpty {
                 if events.isEmpty {
-                    Button("暂无待办 · 去添加 +") { nav.tab = 3 }.frame(minHeight: 38)
+                    Button("暂无待办 · 去添加 +") { nav.tab = 4 }.frame(minHeight: 38)
                 }
                 ForEach(events) { entry in
                     NavigationLink { FeedDetailView(entry: entry) } label: {

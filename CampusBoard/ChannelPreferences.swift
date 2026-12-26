@@ -9,6 +9,7 @@ final class ChannelPreferences: ObservableObject {
     @Published private(set) var primaryCollege = UserDefaults.standard.string(forKey:"primaryCollege") {
         didSet { UserDefaults.standard.set(primaryCollege,forKey:"primaryCollege") }
     }
+    var hasExplicitPrimaryCollege: Bool { primaryCollege != nil }
 
     func toggle(_ channel: Channel) {
         if !followedAccounts.insert(channel.id).inserted {
@@ -17,9 +18,18 @@ final class ChannelPreferences: ObservableObject {
         }
     }
 
-    func choose(_ channel: Channel) {
+    func setPrimaryCollege(_ channel: Channel) {
         guard channel.group == .college else { return }
         followedAccounts.insert(channel.id)
-        primaryCollege = primaryCollege == channel.id ? nil : channel.id
+        primaryCollege = channel.id
+    }
+
+    func choose(_ channel: Channel) {
+        guard channel.group == .college else { return }
+        if primaryCollege == channel.id {
+            primaryCollege = nil
+        } else {
+            setPrimaryCollege(channel)
+        }
     }
 }

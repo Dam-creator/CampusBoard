@@ -18,6 +18,16 @@
       "category": "education",
       "versions": [
         {
+          "version": "2.2.0",
+          "buildVersion": "9",
+          "date": "2026-12-26T02:17:57Z",
+          "localizedDescription": "2.2.0: Added Course Notebooks (笔记) hub & 3-tab per-course workspace (课堂笔记, 作业, 随心记) directly reachable by tapping any day's class in Timetable, with camera capture, Photos import, two-way iPhone system album sync, remembered class-date grouping, and 1-tap customizable My College picker across all 20 BUPT colleges.",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.2.0.ipa",
+          "size": 1876639,
+          "sha256": "35754e7744fbcad078536b7cc0064937da44eedfa7297968c1db71b48f59e6b9",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.1.0",
           "buildVersion": "8",
           "date": "2026-12-26T01:45:24Z",
@@ -56,10 +66,10 @@
   ],
   "news": [
     {
-      "title": "CampusBoard 2.1.0 Released",
-      "identifier": "release-2.1.0-8",
-      "caption": "Pure Titanium Light, Smoked Titanium Dark & High-Density Bento Home.",
-      "date": "2026-12-26T01:45:24Z",
+      "title": "CampusBoard 2.2.0 Released",
+      "identifier": "release-2.2.0-9",
+      "caption": "Course Notebooks with two-way Photos album sync, remembered class-date grouping, and 1-tap My College selector.",
+      "date": "2026-12-26T02:17:57Z",
       "tintColor": "#1C1E24",
       "notify": true,
       "url": "https://dam-creator.github.io/CampusBoard/#updates"
