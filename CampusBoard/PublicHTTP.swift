@@ -81,6 +81,28 @@ enum PublicHTTP {
         return response.url == url && (response as? HTTPURLResponse)?.statusCode == 204
     }
 
+    static func submitFeedback(_ data: Data, to url: URL) async throws -> Bool {
+        guard url.scheme == "https", url.path == "/v1/feedback", data.count <= 3072 else { return false }
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.httpMethod = "POST"
+        request.httpBody = data
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        let (file, response) = try await session.download(for: request, delegate: DownloadGuard(limit: 1024))
+        defer { try? FileManager.default.removeItem(at: file) }
+        return response.url == url && (response as? HTTPURLResponse)?.statusCode == 204
+    }
+
+    static func submitProfile(_ data: Data, to url: URL) async throws -> Bool {
+        guard url.scheme == "https", url.path == "/v1/profile", data.count <= 65536 else { return false }
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.httpMethod = "POST"
+        request.httpBody = data
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        let (file, response) = try await session.download(for: request, delegate: DownloadGuard(limit: 1024))
+        defer { try? FileManager.default.removeItem(at: file) }
+        return response.url == url && (response as? HTTPURLResponse)?.statusCode == 204
+    }
+
     static func get(_ url: URL, etag: String? = nil, limit: Int = 16_000_000,
                     timeout: TimeInterval = 18, accept: String = "application/json") async throws -> PublicReply {
         guard url.scheme == "https", url.host != nil, url.user == nil, url.password == nil else {

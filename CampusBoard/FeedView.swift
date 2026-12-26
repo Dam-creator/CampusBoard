@@ -364,7 +364,7 @@ struct FeedResults: View {
     var body: some View {
         let request = Request(revision: store.revision, filters: filters, followed: prefs.followedAccounts, primary: prefs.primaryCollege)
         LazyVStack(alignment: .leading, spacing: 13) {
-            if revision != store.revision || (store.isLoading && store.entries.isEmpty) {
+            if visible.isEmpty && (revision == -1 || (store.isLoading && store.entries.isEmpty)) {
                 ProgressView().frame(maxWidth: .infinity).padding()
             } else if visible.isEmpty {
                 ContentUnavailableView("暂无资讯", systemImage: "newspaper",
@@ -397,14 +397,17 @@ struct FeedResults: View {
                 request.filters.apply(input, followed: request.followed)
             }.value
             guard !Task.isCancelled else { return }
-            pinned = nil
+            var nextPinned: String? = nil
             if channel == nil, filters == FeedFilters(), let primary = request.primary,
                let index = result.firstIndex(where: { $0.source == primary }) {
                 let item = result.remove(at: index)
                 result.insert(item, at: 0)
-                pinned = item.id
+                nextPinned = item.id
             }
-            visible = result
+            if visible.map(\.id) != result.map(\.id) || pinned != nextPinned {
+                pinned = nextPinned
+                visible = result
+            }
             revision = request.revision
         }
     }

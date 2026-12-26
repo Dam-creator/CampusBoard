@@ -18,6 +18,16 @@
       "category": "education",
       "versions": [
         {
+          "version": "2.6.0",
+          "buildVersion": "14",
+          "date": "2026-12-26T15:41:33Z",
+          "localizedDescription": "全新头像/昵称注册与陀螺仪钛金迎新动画、彻底消除启动闪烁、默认切至北京全校 33 频道极速源、冷钛高级仪表版服务页、零隐私用户反馈与新版提醒。",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.6.0.ipa",
+          "size": 2699056,
+          "sha256": "7d8df52c737786443ded3508eee8f2b1088579d04dc3758ceb91e5321f5c14b9",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.5.0",
           "buildVersion": "13",
           "date": "2026-12-26T14:03:05Z",
@@ -100,10 +110,10 @@
   ],
   "news": [
     {
-      "title": "Byra 2.5.0 Released",
-      "identifier": "release-2.5.0-13",
-      "caption": "接入北京轻量服务器：零隐私总体活跃统计、国内高速 OTA 更新镜像、北京节点极速聚合源与轻量远程公告。",
-      "date": "2026-12-26T14:03:05Z",
+      "title": "Byra 2.6.0 Released",
+      "identifier": "release-2.6.0-14",
+      "caption": "全新头像/昵称注册与陀螺仪钛金迎新动画、彻底消除启动闪烁、默认切至北京全校 33 频道极速源、冷钛高级仪表版服务页、零隐私用户反馈与新版提醒。",
+      "date": "2026-12-26T15:41:33Z",
       "tintColor": "#1C1E24",
       "notify": true,
       "url": "https://dam-creator.github.io/CampusBoard/#updates"

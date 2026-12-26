@@ -91,14 +91,16 @@ import Foundation
             defaults.removePersistentDomain(forName: key)
             try? FileManager.default.removeItem(at: temp)
         }
-        let initial = FeedStore(defaults: defaults, directory: temp) { endpoint, etag in
+        defaults.set(false, forKey: "includeWechatFeed")
+        let initial = FeedStore(defaults: defaults, directory: temp, loader: { endpoint, etag in
             precondition(endpoint.page != nil && etag == nil)
             return PublicReply(code: 200, data: row(100), etag: "first")
-        }
+        }, defaultToBeijing: false)
         await initial.refresh()
         let count = OfficialPage.all.count
         precondition(initial.diagnostics.count == count && initial.message == nil && !initial.entries.isEmpty)
-        let partial = FeedStore(defaults: defaults, directory: temp) { endpoint, etag in
+        let prevRev = initial.revision
+        let partial = FeedStore(defaults: defaults, directory: temp, loader: { endpoint, etag in
             precondition(etag == "first")
             switch endpoint.id {
             case "school": throw URLError(.timedOut)
@@ -106,21 +108,26 @@ import Foundation
             case "students": return PublicReply(code: 200, data: row(200), etag: "updated")
             default: return PublicReply(code: 304, data: Data(), etag: nil)
             }
-        }
+        }, defaultToBeijing: false)
         await partial.refresh()
         precondition(partial.entries.count == initial.entries.count + 1)
         precondition(partial.message != nil && partial.diagnostics["school"]?.contains("超时") == true)
-        let offline = FeedStore(defaults: defaults, directory: temp) { _,_ in throw URLError(.notConnectedToInternet) }
+        let unchangedRev = partial.revision
+        let offline = FeedStore(defaults: defaults, directory: temp, loader: { _,_ in throw URLError(.notConnectedToInternet) }, defaultToBeijing: false)
         await offline.refresh()
         precondition(offline.entries.map(\.id) == partial.entries.map(\.id))
         precondition(offline.lastSync == partial.lastSync && offline.message != nil)
-        let switching = FeedStore(defaults: defaults, directory: temp) { endpoint,_ in
+        let sameCheck = FeedStore(defaults: defaults, directory: temp, loader: { _,_ in PublicReply(code: 304, data: Data(), etag: nil) }, defaultToBeijing: false)
+        let revBefore304 = sameCheck.revision
+        await sameCheck.refresh()
+        precondition(sameCheck.revision == revBefore304 && prevRev >= 0 && unchangedRev >= 0)
+        let switching = FeedStore(defaults: defaults, directory: temp, loader: { endpoint,_ in
             if endpoint.page != nil {
                 try await Task.sleep(nanoseconds: 100_000_000)
                 return PublicReply(code: 200, data: row(300), etag: nil)
             }
             return PublicReply(code: 200, data: Data(#"[{"title":"自定义源"}]"#.utf8), etag: nil)
-        }
+        }, defaultToBeijing: false)
         let oldRefresh = Task { await switching.refresh() }
         try await Task.sleep(nanoseconds: 30_000_000)
         await switching.save(FeedSource(name: "自定义", url: URL(string: "https://example.org/feed.json")!))

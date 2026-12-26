@@ -7,13 +7,14 @@ struct FeedSource: Identifiable, Codable, Equatable {
     var name: String
     var url: URL
     static let builtin = FeedSource(id: UUID(uuidString:"99BC1C7C-7273-4E97-AD41-58663A4AB72C")!,
-                                    name: "北邮官网直连", url: OfficialPage.all[0].url)
+                                    name: "北邮官网直连（10 栏目）", url: OfficialPage.all[0].url)
     static let beijingMirror = FeedSource(id: UUID(uuidString:"5B1E2A7F-8D4C-4F1E-9A2B-479425014001")!,
-                                          name: "北京节点极速聚合", url: URL(string: "https://47.94.250.140/byra/api/articles.json")!)
-    // Preserve the 2.3 cache key. Never contact this host unless the user opts in.
+                                          name: "北京全校极速聚合", url: URL(string: "https://47.94.250.140/byra/api/articles.json")!)
+    // Preserve the 2.3 cache key.
     static let legacy = FeedSource(id: UUID(uuidString:"79CB9BF0-5CB7-4C25-879E-F5F2205C25DA")!,
-                                  name: "公众号补充源", url: URL(string:"https://bupt-board.pages.dev/articles.json")!)
+                                  name: "全校公众号频道源", url: URL(string:"https://bupt-board.pages.dev/articles.json")!)
     var isDefault: Bool { id == Self.builtin.id }
+    var isBeijing: Bool { id == Self.beijingMirror.id }
     var isBuiltin: Bool { id == Self.builtin.id || id == Self.beijingMirror.id }
 }
 
@@ -111,6 +112,7 @@ private struct FeedSnapshot {
     let entries: [FeedEntry]
     let grouped: [String: [FeedEntry]]
     let channels: [Channel]
+    let signature: [String]
     init(_ parts: [FeedPart]) {
         var seen = Set<String>()
         entries = parts.flatMap(\.entries).filter { seen.insert($0.id).inserted }.sorted {
@@ -120,6 +122,7 @@ private struct FeedSnapshot {
         grouped = Dictionary(grouping: entries, by: \.source)
         let extras = Set(grouped.keys).union(parts.flatMap(\.names)).subtracting(ChannelCatalog.byName.keys)
         channels = ChannelCatalog.all + extras.sorted().map(ChannelCatalog.channel)
+        signature = entries.map { "\($0.id)|\($0.title)|\($0.stamp)" }
     }
 }
 
@@ -154,18 +157,47 @@ private struct FeedSnapshot {
     }
 
     init(defaults: UserDefaults = .standard, directory: URL = .applicationSupportDirectory,
-         loader: @escaping FeedLoader = FeedEndpoint.live) {
+         loader: @escaping FeedLoader = FeedEndpoint.live, defaultToBeijing: Bool = true) {
         self.defaults = defaults
         self.directory = directory
         self.loader = loader
         let saved = (try? JSONDecoder().decode([FeedSource].self, from: defaults.data(forKey:"feedSources") ?? Data())) ?? []
         var ids: Set<UUID> = [FeedSource.builtin.id, FeedSource.beijingMirror.id, FeedSource.legacy.id]
         let custom = saved.filter { ids.insert($0.id).inserted && secureLink($0.url.absoluteString) == $0.url }
-        let allSources: [FeedSource] = [.builtin, .beijingMirror] + custom
+        let allSources: [FeedSource] = [.beijingMirror, .builtin] + custom
         sources = allSources
-        let storedID = defaults.string(forKey: "selectedFeed")
-        selected = allSources.first { $0.id.uuidString == storedID } ?? .builtin
-        supplement = defaults.bool(forKey: "includeWechatFeed")
+
+        // Smoothly migrate untouched installs to the full-college Beijing node so every college has live news.
+        let migratedKey = "feedMigratedBeijingFullV26"
+        var storedID = defaults.string(forKey: "selectedFeed")
+        if defaultToBeijing && !defaults.bool(forKey: migratedKey) {
+            defaults.set(true, forKey: migratedKey)
+            if storedID == nil || storedID == FeedSource.builtin.id.uuidString {
+                storedID = FeedSource.beijingMirror.id.uuidString
+                defaults.set(storedID, forKey: "selectedFeed")
+            }
+        }
+        let fallbackDefault: FeedSource = defaultToBeijing ? .beijingMirror : .builtin
+        selected = allSources.first { $0.id.uuidString == storedID } ?? fallbackDefault
+
+        if defaults.object(forKey: "includeWechatFeed") == nil {
+            supplement = true
+        } else {
+            supplement = defaults.bool(forKey: "includeWechatFeed")
+        }
+
+        // Pre-hydrate cached entries synchronously on init so the very first rendered frame has zero blank flash.
+        let targets = endpoints
+        let cached = targets.compactMap { target in target.cached(in: directory).map { (target.id, $0) } }
+        if !cached.isEmpty {
+            parts = Dictionary(uniqueKeysWithValues: cached)
+            let ordered = targets.compactMap { parts[$0.id] }
+            snapshot = FeedSnapshot(ordered)
+            lastSync = ordered.map(\.cache.synced).max()
+            if let synced = lastSync, Date().timeIntervalSince(synced) < 600 {
+                lastAttempt = synced
+            }
+        }
     }
 
     func save(_ source: FeedSource) async {
@@ -236,9 +268,12 @@ private struct FeedSnapshot {
 
     private func publish() {
         let ordered = endpoints.compactMap { parts[$0.id] }
-        snapshot = FeedSnapshot(ordered)
-        revision += 1
+        let next = FeedSnapshot(ordered)
         lastSync = ordered.map(\.cache.synced).max()
+        if snapshot?.signature != next.signature || snapshot?.channels.count != next.channels.count {
+            snapshot = next
+            revision += 1
+        }
     }
 
     func refresh() async {
@@ -283,8 +318,9 @@ private struct FeedSnapshot {
             parts = Dictionary(uniqueKeysWithValues: cached)
             if !parts.isEmpty { publish() }
         }
-        diagnostics = [:]
+        var nextDiagnostics = [String: String]()
         var errors = [String: String]()
+        var pendingCacheWrites = [(FeedEndpoint, FeedCache)]()
         await withTaskGroup(of: (FeedEndpoint, Result<FeedPart, Error>).self) { group in
             for target in targets {
                 let old = parts[target.id]
@@ -302,25 +338,41 @@ private struct FeedSnapshot {
                     if let newest = part.entries.first?.date {
                         status += " · 最新 " + CampusTime.format(newest, "yyyy.MM.dd")
                     }
-                    do {
-                        let bytes = try await Task.detached { try PropertyListEncoder().encode(part.cache) }.value
-                        guard ticket == generation, !Task.isCancelled else { group.cancelAll(); return }
-                        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                        try bytes.write(to: target.file(folder), options: .atomic)
-                    } catch { status += " · 无法写入缓存" }
-                    diagnostics[target.id] = status
-                    publish()
+                    nextDiagnostics[target.id] = status
+                    pendingCacheWrites.append((target, part.cache))
                 case .failure(let error):
                     let reason = syncReason(error)
                     errors[target.id] = reason
                     let stale = parts[target.id].map {
                         $0.cache.synced == .distantPast ? " · 已缓存" : " · 缓存 " + CampusTime.format($0.cache.synced, "MM.dd HH:mm")
                     }
-                    diagnostics[target.id] = reason + (stale ?? " · 无缓存")
+                    nextDiagnostics[target.id] = reason + (stale ?? " · 无缓存")
                 }
             }
         }
-        guard ticket == generation, !Task.isCancelled, !errors.isEmpty else { return }
+        guard ticket == generation, !Task.isCancelled else { return }
+
+        if !pendingCacheWrites.isEmpty {
+            let writes = pendingCacheWrites
+            let failedIDs = await Task.detached(priority: .utility) { () -> Set<String> in
+                var failed = Set<String>()
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let encoder = PropertyListEncoder()
+                for (target, cache) in writes {
+                    do {
+                        let bytes = try encoder.encode(cache)
+                        try bytes.write(to: target.file(folder), options: .atomic)
+                    } catch { failed.insert(target.id) }
+                }
+                return failed
+            }.value
+            guard ticket == generation, !Task.isCancelled else { return }
+            for id in failedIDs { nextDiagnostics[id] = (nextDiagnostics[id] ?? "") + " · 无法写入缓存" }
+            publish()
+        }
+        diagnostics = nextDiagnostics
+
+        guard !errors.isEmpty else { return }
         if errors.count == targets.count {
             let cause = targets.compactMap { errors[$0.id] }.first ?? "同步失败"
             message = cause + (entries.isEmpty ? "，请稍后重试。" : "，已保留离线内容。")

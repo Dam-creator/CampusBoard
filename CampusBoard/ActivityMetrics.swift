@@ -27,19 +27,28 @@ func isValidPublicHTTPSHost(_ host: String) -> Bool {
     return true
 }
 
-/// No account, device identifier, content, or persistent installation ID.
+/// Zero personal info: no account, student ID, device identifier, or content.
+/// Carries only rotating period UUID4s plus aggregate platform, college shortName, and first-activation day.
 struct ActivityPayload: Codable, Equatable {
-    let day, daily, weekly, monthly, version: String
+    let day, daily, weekly, monthly, version, platform, college, cohort: String
 
-    static func make(at date: Date, version: String, previous: Self?) -> Self {
+    static func make(at date: Date, version: String, previous: Self?,
+                     platform: String = "ios", college: String = "未设置", cohort: String? = nil) -> Self {
         let day = CampusTime.format(date, "yyyy-MM-dd")
         let week = CampusTime.calendar.dateInterval(of: .weekOfYear, for: date)
         let sameWeek = previous.flatMap { CampusTime.parse($0.day) }.map { week?.contains($0) == true } ?? false
         func nonce() -> String { UUID().uuidString.lowercased() }
-        return Self(day: day, daily: previous.flatMap { $0.day == day ? $0.daily : nil } ?? nonce(),
-                    weekly: previous.flatMap { sameWeek ? $0.weekly : nil } ?? nonce(),
-                    monthly: previous.flatMap { $0.day.prefix(7) == day.prefix(7) ? $0.monthly : nil } ?? nonce(),
-                    version: version)
+        let safeCollege = college.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Self(
+            day: day,
+            daily: previous.flatMap { $0.day == day ? $0.daily : nil } ?? nonce(),
+            weekly: previous.flatMap { sameWeek ? $0.weekly : nil } ?? nonce(),
+            monthly: previous.flatMap { $0.day.prefix(7) == day.prefix(7) ? $0.monthly : nil } ?? nonce(),
+            version: version,
+            platform: platform,
+            college: safeCollege.isEmpty ? "未设置" : String(safeCollege.prefix(24)),
+            cohort: cohort ?? previous?.cohort ?? day
+        )
     }
 }
 
@@ -65,6 +74,7 @@ struct ActivityConfig: Decodable {
     private let optOutKey = "activity.optedOut"
     private let previousKey = "activity.periods"
     private let dayKey = "activity.sent"
+    private let cohortKey = "activity.firstInstallDay"
     private var request: Task<Void, Never>?
     private var lastCheck = Date.distantPast
     private var checking = false
@@ -73,6 +83,16 @@ struct ActivityConfig: Decodable {
         self.defaults = defaults
         self.target = Self.embeddedDestination
         self.enabled = !defaults.bool(forKey: optOutKey)
+        if defaults.string(forKey: cohortKey) == nil {
+            defaults.set(CampusTime.format(.now, "yyyy-MM-dd"), forKey: cohortKey)
+        }
+    }
+
+    private func currentCollegeLabel() -> String {
+        if let raw = defaults.string(forKey: "primaryCollege"), !raw.isEmpty {
+            return ChannelCatalog.channel(raw).shortName
+        }
+        return "未设置"
     }
 
     func choose(_ value: Bool) {
@@ -110,7 +130,6 @@ struct ActivityConfig: Decodable {
                 continue
             }
         }
-        // Keep embedded zero-privacy endpoint available even if config check timed out.
         if target == nil { target = Self.embeddedDestination }
         available = target != nil
         lastCheck = Date().addingTimeInterval(-3300)
@@ -121,7 +140,15 @@ struct ActivityConfig: Decodable {
         guard request == nil, enabled, let target,
               let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String else { return }
         let previous = try? JSONDecoder().decode(ActivityPayload.self, from: defaults.data(forKey: previousKey) ?? Data())
-        let event = ActivityPayload.make(at: .now, version: version, previous: previous)
+        let cohort = defaults.string(forKey: cohortKey) ?? CampusTime.format(.now, "yyyy-MM-dd")
+        let event = ActivityPayload.make(
+            at: .now,
+            version: version,
+            previous: previous,
+            platform: "ios",
+            college: currentCollegeLabel(),
+            cohort: cohort
+        )
         guard event.day != defaults.string(forKey: dayKey),
               let body = try? JSONEncoder().encode(event) else { return }
         defaults.set(body, forKey: previousKey)

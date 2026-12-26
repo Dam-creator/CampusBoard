@@ -260,14 +260,15 @@ struct ChannelDetailView:View {
                         }
                     }.buttonStyle(.plain)
                 }.glassCard()
-                if store.selected.isDefault && !store.supplement && store.entries(for: channel).isEmpty &&
-                    !OfficialPage.all.contains(where: { $0.account == channel.accountName }) {
+                if store.entries(for: channel).isEmpty {
                     ContentUnavailableView {
-                        Label("这个频道暂无直连栏目", systemImage: "text.bubble")
+                        Label("该频道近期暂无公开动态", systemImage: "text.bubble")
                     } description: {
-                        Text("如需公众号文章，可在资讯来源中开启补充源。")
+                        Text(store.selected.isDefault && !store.supplement
+                             ? "当前为官网直连模式，切换到「北京全校极速聚合」或开启公众号补充源即可同步全校学院动态。"
+                             : "近期暂未抓取到该频道的新文章，可尝试刷新同步或向开发者反馈补充。")
                     } actions: {
-                        Button("管理资讯来源") { showServices = true }
+                        Button("切换数据源 / 反馈") { showServices = true }
                     }
                     .sheet(isPresented: $showServices) { FeedSourcesView() }
                 } else {

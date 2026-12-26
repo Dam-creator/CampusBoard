@@ -957,7 +957,7 @@
       }
       const title = document.getElementById("release-title");
       const short = ver.split(".").slice(0, 2).join(".");
-      title.textContent = "Byra " + short + (short === "2.5" ? " — Beijing Fast Node & Android Companion" : short === "2.3" ? " — Sorted Course Notebooks & Live Photos Sync" : "");
+      title.textContent = "Byra " + short + (short === "2.6" ? " — Personalized Welcome & Zero-Flicker Node" : short === "2.5" ? " — Beijing Fast Node & Android Companion" : short === "2.3" ? " — Sorted Course Notebooks & Live Photos Sync" : "");
       const english = (text) => text && !/[一-龥]/.test(text);
       if (english(latest.localizedDescription)) {
         document.querySelectorAll("[data-live-notes]").forEach((el) => {

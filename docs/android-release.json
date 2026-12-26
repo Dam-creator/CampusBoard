@@ -1,12 +1,12 @@
 {
-  "version": "2.5.0",
-  "versionName": "2.5.0",
-  "versionCode": 13,
+  "version": "2.6.0",
+  "versionName": "2.6.0",
+  "versionCode": 14,
   "minSdk": 26,
-  "fileName": "Byra-Android-2.5.0.apk",
-  "apkUrl": "downloads/Byra-Android-2.5.0.apk",
-  "size": 11006454,
-  "sha256": "a4333c68f9d9f89f51dc756ca712eb8c310e0c4893e8d5587d5f6b34a1941c78",
-  "date": "2026-12-26T14:18:52Z",
-  "notes": "Byra 2.5.0 native Android companion: 1:1 Titanium monochrome UI, BUPT feeds & Beijing fast aggregator, direct AES-128 JWGL timetable/exams/GPA, MediaStore course notebooks, local tasks, zero-privacy aggregate stats, and in-app SHA-256 verified APK updates."
+  "fileName": "Byra-Android-2.6.0.apk",
+  "apkUrl": "downloads/Byra-Android-2.6.0.apk",
+  "size": 11052442,
+  "sha256": "fbe715192659f1fa23b0751d059590306acbd4fe0c3c445a15eb8f012c57e7a0",
+  "date": "2026-12-26T15:42:04Z",
+  "notes": "Byra 2.6.0: Personalized avatar/nickname welcome onboarding, flicker-free Beijing 33-channel default feed, Machined Titanium services console, anonymous feedback, and automatic in-app update prompts."
 }

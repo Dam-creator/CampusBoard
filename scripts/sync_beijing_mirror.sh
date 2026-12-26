@@ -19,7 +19,7 @@ if src.exists():
     txt = src.read_text(encoding='utf-8').replace('$GITHUB_BASE', '$BEIJING_BASE')
     src.write_text(txt, encoding='utf-8')
 PY
-chmod -R a+rX /var/www/byra"
+chmod -R a+rX /var/www/byra 2>/dev/null || true"
 
 echo "==> Verifying Beijing HTTPS mirror..."
 curl -fsSI "$BEIJING_BASE/" | head -n 3
