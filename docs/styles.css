@@ -2411,16 +2411,17 @@ button.ios-tab:active svg { transform: scale(.88); }
 
 .guide-tabs-clean {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   margin: 4px 0 20px;
 }
 
 .guide-tab-clean {
   position: relative;
-  padding: 10px 4px 12px;
-  font-size: 0.84rem;
+  padding: 10px 2px 12px;
+  font-size: 0.80rem;
   font-weight: 500;
+  white-space: nowrap;
   color: var(--ink-faint);
   transition: color 0.2s ease;
   text-align: center;
