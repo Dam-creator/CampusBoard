@@ -16,6 +16,7 @@ private struct CourseNotebookTarget: Identifiable {
     let id = UUID()
     let course: Course
     let date: Date
+    let termID: String
 
     var meta: CourseEntryMeta {
         CourseEntryMeta(
@@ -24,7 +25,8 @@ private struct CourseNotebookTarget: Identifiable {
             teacher: course.teacher,
             location: course.location,
             credit: course.credit,
-            isCustom: false
+            isCustom: false,
+            termID: termID
         )
     }
 }
@@ -86,7 +88,8 @@ struct AcademicsView: View {
     }
 
     private func openNotebook(for course: Course) {
-        notebookTarget = CourseNotebookTarget(course: course, date: courseDate(for: course) ?? .now)
+        let termID = CourseNotebookStore.canonicalTermID(from: store.data.term)
+        notebookTarget = CourseNotebookTarget(course: course, date: courseDate(for: course) ?? .now, termID: termID)
     }
 
     private func tabTitle(_ item: AcademicsTab) -> String {

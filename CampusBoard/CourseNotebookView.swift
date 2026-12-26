@@ -90,18 +90,20 @@ struct CourseNotebookView: View {
         .refreshable { await syncAlbum() }
     }
 
+    private var activeTermID: String { course.termID ?? store.selectedTermID }
+
     private func syncAlbum() async {
         if let kind = activeTab.photoKind {
-            await store.syncCourseAlbum(courseName: course.name, kind: kind)
+            await store.syncCourseAlbum(courseName: course.name, kind: kind, termID: activeTermID)
         }
     }
 
     private func tabTitle(_ tab: CourseNotebookTab) -> String {
         let count: Int
         if let kind = tab.photoKind {
-            count = store.photoCount(courseKey: course.id, kind: kind)
+            count = store.photoCount(courseKey: course.id, kind: kind, termID: activeTermID)
         } else {
-            count = store.noteCount(courseKey: course.id)
+            count = store.noteCount(courseKey: course.id, termID: activeTermID)
         }
         let name = tab.photoKind?.rawValue ?? "随心记"
         return count > 0 ? "\(name) \(count)" : name
@@ -265,7 +267,8 @@ private struct CoursePhotoAlbumView: View {
     private var denied: Bool { authorization == .denied || authorization == .restricted }
 
     var body: some View {
-        let groups = store.groupedPhotos(courseKey: course.id, kind: kind)
+        let term = course.termID ?? store.selectedTermID
+        let groups = store.groupedPhotos(courseKey: course.id, kind: kind, termID: term)
         LazyVStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
                 Button { presentPicker(useCamera: true) } label: {
@@ -333,7 +336,7 @@ private struct CoursePhotoAlbumView: View {
                 busy = true
                 Task {
                     defer { busy = false }
-                    let saved = await store.saveCapturedPhoto(image, courseName: course.name, kind: kind, sessionDate: sessionDate)
+                    let saved = await store.saveCapturedPhoto(image, courseName: course.name, kind: kind, sessionDate: sessionDate, termID: course.termID ?? store.selectedTermID)
                     authStatus = store.photoManager.authorizationStatus()
                     if !saved {
                         UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
@@ -381,7 +384,7 @@ private struct CoursePhotoAlbumView: View {
                                 return
                             }
                         }
-                        await store.syncCourseAlbum(courseName: course.name, kind: kind)
+                        await store.syncCourseAlbum(courseName: course.name, kind: kind, termID: course.termID ?? store.selectedTermID)
                     }
                 } label: {
                     CampusRoundIcon(icon: "arrow.triangle.2.circlepath")
@@ -453,7 +456,7 @@ private struct CoursePhotoAlbumView: View {
             if let image { fallbackImages.append(image) }
         }
         await store.importPickedAssets(assetIds, fallbackImages: fallbackImages, courseName: course.name,
-                                       kind: kind, sessionDate: sessionDate)
+                                       kind: kind, sessionDate: sessionDate, termID: course.termID ?? store.selectedTermID)
         let failed = results.count - assetIds.count - fallbackImages.count
         if failed > 0 && store.statusMessage == nil {
             store.statusMessage = "有 \(failed) 张照片无法读取，请重新选择。"
@@ -588,15 +591,17 @@ private struct CoursePhotoLightbox: View {
     @State private var removing = false
     private let courseKey: String
     private let kind: CoursePhotoKind
+    private let termID: String?
 
     init(record: CoursePhotoRecord) {
         courseKey = record.courseKey
         kind = record.kind
+        termID = record.termID
         _selection = State(initialValue: record.id)
     }
 
     var body: some View {
-        let photos = store.groupedPhotos(courseKey: courseKey, kind: kind).flatMap(\.photos)
+        let photos = store.groupedPhotos(courseKey: courseKey, kind: kind, termID: termID).flatMap(\.photos)
         let index = photos.firstIndex { $0.id == selection }
         VStack(spacing: 8) {
             HStack {
@@ -818,7 +823,8 @@ private struct CourseFreeNotesView: View {
     @State private var deleting: CourseFreeNote?
 
     var body: some View {
-        let notes = store.notes(for: course.id)
+        let termID = course.termID ?? store.selectedTermID
+        let notes = store.notes(for: course.id, termID: termID)
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let matches = notes.filter {
             term.isEmpty || $0.title.localizedStandardContains(term) || $0.body.localizedStandardContains(term)
@@ -829,7 +835,7 @@ private struct CourseFreeNotesView: View {
             }
             Button {
                 query = ""
-                editing = store.createNote(courseName: course.name, sessionDate: sessionDate)
+                editing = store.createNote(courseName: course.name, sessionDate: sessionDate, termID: termID)
             } label: {
                 Label("新建随心记", systemImage: "plus").frame(maxWidth: .infinity)
             }

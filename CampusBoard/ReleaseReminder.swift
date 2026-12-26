@@ -29,7 +29,7 @@ struct ReminderPolicy {
         do {
             latest = try await ByraRelease.check(version: version, build: build)
             try Task.checkCancellation()
-            nextCheck = Date().addingTimeInterval(6 * 3600)
+            nextCheck = Date().addingTimeInterval(1800)
             if let latest {
                 presented = ReminderPolicy.shouldPresent(latest, defaults: .standard, at: .now)
             }

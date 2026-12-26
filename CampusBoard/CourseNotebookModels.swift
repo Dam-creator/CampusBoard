@@ -29,6 +29,7 @@ struct CourseEntryMeta: Codable, Identifiable, Hashable, Sendable {
     var location: String
     var credit: String
     var isCustom: Bool
+    var termID: String? = nil
 }
 
 struct CoursePhotoRecord: Codable, Identifiable, Hashable, Sendable {
@@ -39,6 +40,7 @@ struct CoursePhotoRecord: Codable, Identifiable, Hashable, Sendable {
     var sessionDateKey: String
     var capturedAt: Date
     var caption: String = ""
+    var termID: String? = nil
 
     var sessionDate: Date { CampusTime.parse(sessionDateKey) ?? capturedAt }
 }
@@ -66,6 +68,7 @@ struct CourseFreeNote: Codable, Identifiable, Hashable, Sendable {
     var isPinned: Bool = false
     var createdAt: Date = .now
     var updatedAt: Date = .now
+    var termID: String? = nil
 
     var sessionDate: Date { CampusTime.parse(sessionDateKey) ?? updatedAt }
 

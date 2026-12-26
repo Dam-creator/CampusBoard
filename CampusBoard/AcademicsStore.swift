@@ -9,6 +9,7 @@ import Combine
     @Published private(set) var sessionExpired = false
     @Published private(set) var busy = false
     @Published private(set) var week = 1
+    @Published private(set) var syncToken = 0
     @Published var customTermStart: Date? {
         didSet {
             if let d = customTermStart {
@@ -38,8 +39,9 @@ import Combine
             data = saved.data
             data.weeks.current = currentWeek
             week = currentWeek
+            syncToken += 1
         }
-        sessionExpired = account.token.isEmpty
+        sessionExpired = account.token.isEmpty && (account.password?.isEmpty ?? true)
     }
 
     func date(forWeek w: Int, weekday: Int) -> Date {
@@ -114,13 +116,35 @@ import Combine
         isDemoMode = false; sessionExpired = false; week = 1; message = nil
     }
 
+    /// Attempts a single silent re-login using saved Keychain credentials when BUPT returns empty data
+    /// or silently drops the session. Returns true if re-login succeeded and callers should re-fetch.
+    private func silentReloginIfPossible() async throws -> Bool {
+        guard await client.hasSavedPassword() else { return false }
+        let fresh = try await client.forceRelogin()
+        if !fresh.studentName.isEmpty { studentName = fresh.studentName }
+        sessionExpired = false
+        return true
+    }
+
     func refresh() async {
-        guard !busy, !isDemoMode, active, !sessionExpired else { return }
+        guard !busy, !isDemoMode, active else { return }
+        if sessionExpired, !(await client.hasSavedPassword()) { return }
         busy = true; message = nil
-        defer { busy = false; store() }
+        defer { busy = false; store(); syncToken += 1 }
+        var didSilentRelogin = false
+
+        if sessionExpired {
+            do {
+                didSilentRelogin = try await silentReloginIfPossible()
+            } catch {
+                report(error); return
+            }
+        }
+
         var partialErrors = [String]()
         var term = data.term
-        do {
+
+        func fetchTermAndWeeks() async throws {
             let fetchedTerm = try await client.currentTerm()
             if !fetchedTerm.isEmpty {
                 if !data.term.isEmpty && data.term != fetchedTerm {
@@ -130,79 +154,148 @@ import Combine
                 }
                 term = fetchedTerm
             }
-        } catch JWGLError.expired {
-            report(JWGLError.expired); return
-        } catch {
-            partialErrors.append("学期")
+            let weeks = try await client.teachingWeeks()
+            if !weeks.numbers.isEmpty {
+                data.weeks = weeks
+            }
         }
 
         do {
-            data.weeks = try await client.teachingWeeks()
+            try await fetchTermAndWeeks()
         } catch JWGLError.expired {
             report(JWGLError.expired); return
+        } catch JWGLError.credentialsRejected(let d) {
+            report(JWGLError.credentialsRejected(d)); return
         } catch {
-            partialErrors.append("周次")
+            partialErrors.append("学期周次")
         }
 
-        let targetWeek = data.currentWeekNumber(override: customTermStart)
-        week = targetWeek
-        do {
+        func fetchCurrentCurriculum() async throws -> Bool {
+            let targetWeek = data.currentWeekNumber(override: customTermStart)
+            week = targetWeek
             let page = try await client.curriculum(week: targetWeek)
-            data.curriculum[targetWeek] = page.courses
+            if !page.courses.isEmpty || (data.curriculum[targetWeek]?.isEmpty ?? true) {
+                data.curriculum[targetWeek] = page.courses
+            }
             data.absorbWeekDates(page.dates, forWeek: targetWeek)
             data.weeks.current = data.currentWeekNumber(override: customTermStart)
+            var gotCourses = !page.courses.isEmpty
             if data.weeks.current != targetWeek {
                 week = data.weeks.current
                 let realPage = try await client.curriculum(week: week)
-                data.curriculum[week] = realPage.courses
+                if !realPage.courses.isEmpty || (data.curriculum[week]?.isEmpty ?? true) {
+                    data.curriculum[week] = realPage.courses
+                }
                 data.absorbWeekDates(realPage.dates, forWeek: week)
+                gotCourses = gotCourses || !realPage.courses.isEmpty
             }
+            return gotCourses
+        }
+
+        var gotCurriculum = false
+        do {
+            gotCurriculum = try await fetchCurrentCurriculum()
         } catch JWGLError.expired {
             report(JWGLError.expired); return
+        } catch JWGLError.credentialsRejected(let d) {
+            report(JWGLError.credentialsRejected(d)); return
         } catch {
             partialErrors.append("课表")
         }
 
+        // Key fix: if BUPT returned empty curriculum (or failed term+curriculum) due to silent server-side logout,
+        // automatically re-login once with the saved password and re-fetch without requiring manual sign-out!
+        if (!gotCurriculum || term.isEmpty), !didSilentRelogin, await client.hasSavedPassword() {
+            do {
+                if try await silentReloginIfPossible() {
+                    didSilentRelogin = true
+                    partialErrors.removeAll()
+                    if term.isEmpty {
+                        try? await fetchTermAndWeeks()
+                    }
+                    gotCurriculum = (try? await fetchCurrentCurriculum()) ?? gotCurriculum
+                }
+            } catch JWGLError.credentialsRejected(let d) {
+                report(JWGLError.credentialsRejected(d)); return
+            } catch {
+                // Keep previously cached timetable untouched when portal is unreachable.
+            }
+        }
+
         do {
-            let examRes = try await client.exams(term: term)
+            var examRes = try await client.exams(term: term)
+            if examRes.exams.isEmpty, !didSilentRelogin, await client.hasSavedPassword() {
+                if (try? await silentReloginIfPossible()) == true {
+                    didSilentRelogin = true
+                    examRes = (try? await client.exams(term: term)) ?? examRes
+                }
+            }
             examDiagnostic = examRes.diagnostic
             if !examRes.exams.isEmpty || data.exams.isEmpty {
                 data.exams = examRes.exams
             }
         } catch JWGLError.expired {
             report(JWGLError.expired); return
+        } catch JWGLError.credentialsRejected(let d) {
+            report(JWGLError.credentialsRejected(d)); return
         } catch {
             partialErrors.append("考试")
         }
 
         do {
-            data.grades = try await client.grades(term: term)
+            var fetchedGrades = try await client.grades(term: term)
+            if fetchedGrades.isEmpty, !didSilentRelogin, await client.hasSavedPassword() {
+                if (try? await silentReloginIfPossible()) == true {
+                    didSilentRelogin = true
+                    fetchedGrades = (try? await client.grades(term: term)) ?? fetchedGrades
+                }
+            }
+            if !fetchedGrades.isEmpty || data.grades.isEmpty {
+                data.grades = fetchedGrades
+            }
         } catch JWGLError.expired {
             report(JWGLError.expired); return
+        } catch JWGLError.credentialsRejected(let d) {
+            report(JWGLError.credentialsRejected(d)); return
         } catch {
             partialErrors.append("成绩")
         }
 
         if !partialErrors.isEmpty {
-            message = "\(partialErrors.joined(separator: "、"))暂未同步成功，其他模块已更新。"
+            message = "\(partialErrors.joined(separator: "、"))暂未同步成功，已保留上次数据。"
         }
     }
 
     func refreshExamsOnly() async {
-        guard !busy, !isDemoMode, active, !sessionExpired else { return }
+        guard !busy, !isDemoMode, active else { return }
+        if sessionExpired, !(await client.hasSavedPassword()) { return }
         busy = true; message = nil
         defer { busy = false; store() }
         do {
-            let res = try await client.exams(term: data.term)
+            var res = try await client.exams(term: data.term)
+            if res.exams.isEmpty, await client.hasSavedPassword() {
+                if try await silentReloginIfPossible() {
+                    res = try await client.exams(term: data.term)
+                }
+            }
             examDiagnostic = res.diagnostic
-            data.exams = res.exams
+            if !res.exams.isEmpty || data.exams.isEmpty {
+                data.exams = res.exams
+            }
         } catch { report(error) }
     }
+
     private func report(_ error:Error) {
-        if case JWGLError.expired = error {
+        if case JWGLError.credentialsRejected = error {
             sessionExpired = true
             if var saved = KeychainHelper.read() {
                 saved.token = ""; saved.password = nil; try? KeychainHelper.save(saved)
+            }
+        } else if case JWGLError.expired = error {
+            sessionExpired = true
+            // Clear stale token but NEVER wipe saved password unless BUPT explicitly rejected credentials.
+            if var saved = KeychainHelper.read() {
+                saved.token = ""; try? KeychainHelper.save(saved)
             }
         }
         message = (error as? JWGLError)?.errorDescription ?? "同步中断，已保留本机数据。"
@@ -211,17 +304,25 @@ import Combine
     func select(_ number:Int) async {
         guard !busy, data.weeks.numbers.contains(number) else { return }
         week = number
-        guard !isDemoMode,!sessionExpired,active else { return }
+        guard !isDemoMode, active else { return }
+        if sessionExpired, !(await client.hasSavedPassword()) { return }
         busy = true; message = nil
         defer { busy = false }
         do {
-            let page = try await client.curriculum(week: number)
-            data.curriculum[number] = page.courses
+            var page = try await client.curriculum(week: number)
+            if page.courses.isEmpty, await client.hasSavedPassword() {
+                if (try? await silentReloginIfPossible()) == true {
+                    page = try await client.curriculum(week: number)
+                }
+            }
+            if !page.courses.isEmpty || (data.curriculum[number]?.isEmpty ?? true) {
+                data.curriculum[number] = page.courses
+            }
             data.absorbWeekDates(page.dates, forWeek: number)
             data.weeks.current = data.currentWeekNumber(override: customTermStart)
             store()
-        }
-        catch { report(error) }
+            syncToken += 1
+        } catch { report(error) }
     }
 
     func preview() {

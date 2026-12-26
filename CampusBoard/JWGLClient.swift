@@ -1,10 +1,13 @@
 import Foundation
 
 enum JWGLError: LocalizedError {
-    case expired, login(String?), response(String?), keychain
+    case expired, credentialsRejected(String?), login(String?), response(String?), keychain
     var errorDescription: String? {
         switch self {
         case .expired: "登录已过期，请重新登录。"
+        case .credentialsRejected(let detail):
+            if let detail, !detail.isEmpty { "已保存的教务密码失效：\(detail)" }
+            else { "教务密码已变更，请重新登录。" }
         case .login(let detail):
             if let detail, !detail.isEmpty { "登录未成功：\(detail)" }
             else { "登录未成功，请核对学号与独立教务密码。" }
@@ -41,11 +44,23 @@ actor JWGLClient {
         self.account = account; self.session = session ?? Self.sharedSession; self.persist = persist
     }
 
+    func hasSavedPassword() -> Bool {
+        guard let pwd = account?.password else { return false }
+        return !pwd.isEmpty
+    }
+
     private struct Envelope {
         let httpStatus: Int
         let code: String
         let msg: String
         let data: Any
+    }
+
+    private static func looksLikeAuthFailure(code: String, msg: String) -> Bool {
+        if ["401", "403", "-1", "-2"].contains(code) { return true }
+        let low = msg.lowercased()
+        let hints = ["token", "过期", "失效", "超时", "未登录", "重新登录", "请登录", "认证", "无权", "expired", "unauth", "login"]
+        return hints.contains { low.contains($0) }
     }
 
     private func postEnvelope(_ path:String,_ params:[String:String],token:String? = nil) async throws -> Envelope {
@@ -60,24 +75,37 @@ actor JWGLClient {
         req.httpMethod = "POST"
         req.httpShouldHandleCookies = false
         req.allHTTPHeaderFields = ["Accept":"application/json, text/plain, */*","Origin":origin,"Referer":origin + "/"]
-        req.setValue(token,forHTTPHeaderField:"token")
+        if let token, !token.isEmpty {
+            req.setValue(token,forHTTPHeaderField:"token")
+        }
         let (data,response) = try await session.data(for:req,delegate:DirectOnly.shared)
         guard let http = response as? HTTPURLResponse else { throw JWGLError.response(nil) }
-        if http.statusCode == 401 { throw JWGLError.expired }
+        if http.statusCode == 401 || http.statusCode == 403 { throw JWGLError.expired }
+        if (300..<400).contains(http.statusCode) { throw JWGLError.expired }
         guard (200..<300).contains(http.statusCode) else { throw JWGLError.response("HTTP \(http.statusCode)") }
-        guard let rawJson = try? JSONSerialization.jsonObject(with:data) else { throw JWGLError.response("返回无法解析") }
+        guard !data.isEmpty else { throw JWGLError.expired }
+        guard let rawJson = try? JSONSerialization.jsonObject(with:data) else {
+            // BUPT portal frequently returns an HTML login page with HTTP 200 when a token silently expires.
+            if let text = String(data: data, encoding: .utf8)?.lowercased(),
+               text.contains("<html") || text.contains("login") || text.contains("cas") {
+                throw JWGLError.expired
+            }
+            throw JWGLError.response("返回无法解析")
+        }
         // Support both standard {"code":..., "data":...} envelope and bare array/dict responses
         if let list = rawJson as? [Any] {
             return Envelope(httpStatus: http.statusCode, code: "1", msg: "", data: list)
         }
         guard let json = rawJson as? JWGLRow else { throw JWGLError.response(nil) }
         let code = json.field("code","status")
-        if code == "401" { throw JWGLError.expired }
         let serverMsg = json.field("Msg","msg","message")
         let cleaned = serverMsg.isEmpty ? nil : String(serverMsg.prefix(80))
         if path == "login" {
             guard code == "1" else { throw JWGLError.login(cleaned) }
             return Envelope(httpStatus: http.statusCode, code: code, msg: serverMsg, data: json["data"] ?? NSNull())
+        }
+        if Self.looksLikeAuthFailure(code: code, msg: serverMsg) {
+            throw JWGLError.expired
         }
         let payload = json["data"] ?? NSNull()
         let hasPayload = !(payload is NSNull) && !((payload as? String)?.isEmpty == true)
@@ -98,20 +126,43 @@ actor JWGLClient {
         } catch JWGLError.expired { throw JWGLError.login(nil) }
     }
 
-    private func requestEnvelope(_ path:String,_ params:[String:String] = [:]) async throws -> Envelope {
-        guard let old = account else { throw JWGLError.expired }
-        for _ in 0..<2 {
-            do { return try await postEnvelope(path,params,token:old.token) }
-            catch JWGLError.expired { continue }
+    /// Silently re-authenticates using the saved password in Keychain when BUPT drops the server session
+    /// or returns an empty payload. Keeps the password intact unless BUPT explicitly rejects credentials.
+    @discardableResult
+    func forceRelogin() async throws -> JWGLAccount {
+        guard let old = account, let password = old.password, !password.isEmpty else {
+            throw JWGLError.expired
         }
-        guard let password = old.password else { throw JWGLError.expired }
         var fresh: JWGLAccount
-        do { fresh = try await login(userNo:old.userNo,password:password) }
-        catch JWGLError.login { throw JWGLError.expired }
+        do {
+            fresh = try await login(userNo: old.userNo, password: password)
+        } catch JWGLError.login(let detail) {
+            throw JWGLError.credentialsRejected(detail)
+        }
         fresh.password = password
         try persist(fresh)
         account = fresh
-        return try await postEnvelope(path,params,token:fresh.token)
+        return fresh
+    }
+
+    private func requestEnvelope(_ path:String,_ params:[String:String] = [:]) async throws -> Envelope {
+        guard let old = account else { throw JWGLError.expired }
+        // If token is already empty but password is saved, silently re-login immediately.
+        if old.token.isEmpty, old.password?.isEmpty == false {
+            let fresh = try await forceRelogin()
+            return try await postEnvelope(path, params, token: fresh.token)
+        }
+        do {
+            return try await postEnvelope(path, params, token: old.token)
+        } catch JWGLError.expired {
+            let fresh = try await forceRelogin()
+            return try await postEnvelope(path, params, token: fresh.token)
+        } catch JWGLError.response(let detail) {
+            // Silent server-side logout often surfaces as an unexpected response envelope.
+            guard hasSavedPassword() else { throw JWGLError.response(detail) }
+            let fresh = try await forceRelogin()
+            return try await postEnvelope(path, params, token: fresh.token)
+        }
     }
 
     private func request(_ path:String,_ params:[String:String] = [:]) async throws -> Any {
@@ -150,7 +201,6 @@ actor JWGLClient {
                     }
                 }
             }
-            // Fallback: if wrapper object holds an array of objects under any unknown key, unwrap it
             for (_, v) in row {
                 if let list = v as? [JWGLRow], !list.isEmpty { return list }
                 if let anyList = v as? [Any] {
@@ -219,6 +269,8 @@ actor JWGLClient {
                 }
             } catch JWGLError.expired {
                 throw JWGLError.expired
+            } catch JWGLError.credentialsRejected(let d) {
+                throw JWGLError.credentialsRejected(d)
             } catch {
                 notes.append("[\(item.label)] err=\((error as? JWGLError)?.errorDescription ?? error.localizedDescription)")
             }

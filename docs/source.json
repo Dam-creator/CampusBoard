@@ -18,6 +18,16 @@
       "category": "education",
       "versions": [
         {
+          "version": "2.6.1",
+          "buildVersion": "15",
+          "date": "2026-12-26T16:50:22Z",
+          "localizedDescription": "极简重塑「服务」仪表页、全新 4 幕旗舰动态迎新动画与 3D 旋转掉落金属通行证；教务会话无返回自动重登、课程笔记防丢并按学期归档；全端持久化设备去重与教务绑定率统计。",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.6.1.ipa",
+          "size": 2744945,
+          "sha256": "9df3b70103ec107fbb0c717074c0834a9a05a06c79c00caaf0e15d4ce473280e",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.6.0",
           "buildVersion": "14",
           "date": "2026-12-26T15:41:33Z",
@@ -110,10 +120,10 @@
   ],
   "news": [
     {
-      "title": "Byra 2.6.0 Released",
-      "identifier": "release-2.6.0-14",
-      "caption": "全新头像/昵称注册与陀螺仪钛金迎新动画、彻底消除启动闪烁、默认切至北京全校 33 频道极速源、冷钛高级仪表版服务页、零隐私用户反馈与新版提醒。",
-      "date": "2026-12-26T15:41:33Z",
+      "title": "Byra 2.6.1 Released",
+      "identifier": "release-2.6.1-15",
+      "caption": "极简重塑「服务」仪表页、全新 4 幕旗舰动态迎新动画与 3D 旋转掉落金属通行证；教务会话无返回自动重登、课程笔记防丢并按学期归档；全端持久化设备去重与教务绑定率统计。",
+      "date": "2026-12-26T16:50:22Z",
       "tintColor": "#1C1E24",
       "notify": true,
       "url": "https://dam-creator.github.io/CampusBoard/#updates"

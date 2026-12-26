@@ -5,6 +5,10 @@ import UIKit
 @MainActor
 final class CourseNotebookStore: ObservableObject {
     @Published private(set) var customCourses: [CourseEntryMeta] = []
+    @Published private(set) var syncedCoursesByTerm: [String: [CourseEntryMeta]] = [:]
+    @Published private(set) var knownTermIDs: [String] = []
+    @Published private(set) var latestAcademicTermID: String
+    @Published var selectedTermID: String
     @Published private(set) var sortMode: CourseSortMode = .photoCount
     @Published private(set) var customCourseOrder: [String] = []
     @Published private(set) var photos: [CoursePhotoRecord] = []
@@ -31,21 +35,72 @@ final class CourseNotebookStore: ObservableObject {
         let courseNames: [String: String]?
         let sortMode: CourseSortMode?
         let customCourseOrder: [String]?
+        let syncedCoursesByTerm: [String: [CourseEntryMeta]]?
+        let knownTermIDs: [String]?
+        let latestAcademicTermID: String?
+        let selectedTermID: String?
     }
 
     init() {
+        let defaultTerm = Self.canonicalTermID(from: nil)
+        latestAcademicTermID = defaultTerm
+        selectedTermID = defaultTerm
+        knownTermIDs = [defaultTerm]
+
         file = URL.applicationSupportDirectory.appendingPathComponent(
             isDemo ? "course-notebooks-demo-v1.json" : "course-notebooks-v1.json"
         )
         do {
             let saved = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: file))
-            customCourses = saved.customCourses
-            photos = saved.photos
-            notes = saved.notes
+            let baseTerm = saved.latestAcademicTermID?.isEmpty == false ? saved.latestAcademicTermID! : defaultTerm
+            latestAcademicTermID = baseTerm
+            selectedTermID = saved.selectedTermID?.isEmpty == false ? saved.selectedTermID! : baseTerm
+            syncedCoursesByTerm = saved.syncedCoursesByTerm ?? [:]
+
+            // Migrate legacy pre-semester records cleanly into baseTerm without losing a single item.
+            var needsMigration = false
+            customCourses = saved.customCourses.map { item in
+                var copy = item
+                if copy.termID == nil || copy.termID?.isEmpty == true {
+                    copy.termID = baseTerm
+                    needsMigration = true
+                }
+                return copy
+            }
+            photos = saved.photos.map { item in
+                var copy = item
+                if copy.termID == nil || copy.termID?.isEmpty == true {
+                    copy.termID = baseTerm
+                    needsMigration = true
+                }
+                return copy
+            }
+            notes = saved.notes.map { item in
+                var copy = item
+                if copy.termID == nil || copy.termID?.isEmpty == true {
+                    copy.termID = baseTerm
+                    needsMigration = true
+                }
+                return copy
+            }
             albumIdentifiers = saved.albumIdentifiers
             courseNames = saved.courseNames ?? [:]
             sortMode = saved.sortMode ?? .photoCount
             customCourseOrder = saved.customCourseOrder ?? []
+
+            var termSet = Set(saved.knownTermIDs ?? [])
+            termSet.insert(baseTerm)
+            termSet.insert(selectedTermID)
+            for k in syncedCoursesByTerm.keys { termSet.insert(k) }
+            for c in customCourses { if let t = c.termID { termSet.insert(t) } }
+            for p in photos { if let t = p.termID { termSet.insert(t) } }
+            for n in notes { if let t = n.termID { termSet.insert(t) } }
+            knownTermIDs = termSet.sorted(by: >)
+
+            for (_, list) in syncedCoursesByTerm {
+                for c in list { curriculumNames[c.id] = c.name }
+            }
+            if needsMigration { persist() }
         } catch CocoaError.fileReadNoSuchFile {
             // First launch.
         } catch {
@@ -77,14 +132,185 @@ final class CourseNotebookStore: ObservableObject {
             return
         }
         do {
-            let saved = Saved(customCourses: customCourses, photos: photos, notes: notes,
-                              albumIdentifiers: albumIdentifiers, courseNames: courseNames,
-                              sortMode: sortMode, customCourseOrder: customCourseOrder)
+            let saved = Saved(
+                customCourses: customCourses,
+                photos: photos,
+                notes: notes,
+                albumIdentifiers: albumIdentifiers,
+                courseNames: courseNames,
+                sortMode: sortMode,
+                customCourseOrder: customCourseOrder,
+                syncedCoursesByTerm: syncedCoursesByTerm,
+                knownTermIDs: knownTermIDs,
+                latestAcademicTermID: latestAcademicTermID,
+                selectedTermID: selectedTermID
+            )
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
             statusMessage = "课程笔记保存失败，请检查设备存储空间。"
         }
+    }
+
+    // MARK: - Canonical Semester Utilities
+
+    nonisolated static func canonicalTermID(from rawTerm: String?, fallbackDate: Date = .now) -> String {
+        if let raw = rawTerm?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+            let norm = raw
+                .replacingOccurrences(of: "–", with: "-")
+                .replacingOccurrences(of: "—", with: "-")
+                .replacingOccurrences(of: "－", with: "-")
+            let years = norm.matches(of: /(20\d{2})/).map { String($0.output.1) }
+            if years.count >= 2, let y1 = Int(years[0]), let y2 = Int(years[1]), y2 == y1 + 1 {
+                if norm.contains("-3") || norm.contains("夏") || norm.contains("小学期") || norm.contains("第三") {
+                    return "\(y1)-\(y2)-3"
+                }
+                if norm.contains("-2") || norm.contains("春") || norm.contains("下") || norm.contains("第二") {
+                    return "\(y1)-\(y2)-2"
+                }
+                if norm.contains("-1") || norm.contains("秋") || norm.contains("上") || norm.contains("第一") {
+                    return "\(y1)-\(y2)-1"
+                }
+            }
+        }
+        let cal = CampusTime.calendar
+        let year = cal.component(.year, from: fallbackDate)
+        let month = cal.component(.month, from: fallbackDate)
+        if month >= 8 { return "\(year)-\(year + 1)-1" }
+        if month == 1 { return "\(year - 1)-\(year)-1" }
+        return "\(year - 1)-\(year)-2"
+    }
+
+    nonisolated static func termDisplayName(_ termID: String) -> String {
+        let parts = termID.split(separator: "-")
+        if parts.count == 3 {
+            let season: String
+            switch parts[2] {
+            case "1": season = "秋季"
+            case "2": season = "春季"
+            case "3": season = "夏季"
+            default: season = "第\(parts[2])学期"
+            }
+            return "\(parts[0])-\(parts[1]) \(season)"
+        }
+        return termID
+    }
+
+    nonisolated static func termShortName(_ termID: String) -> String {
+        let parts = termID.split(separator: "-")
+        if parts.count == 3 {
+            let y1 = String(parts[0].suffix(2))
+            let y2 = String(parts[1].suffix(2))
+            switch parts[2] {
+            case "1": return "\(y1)秋"
+            case "2": return "\(y2)春"
+            case "3": return "\(y2)夏"
+            default: return "\(y1)-\(parts[2])"
+            }
+        }
+        return termID
+    }
+
+    nonisolated static func nextTermID(after termID: String) -> String {
+        let parts = termID.split(separator: "-")
+        if parts.count == 3, let y1 = Int(parts[0]), let y2 = Int(parts[1]) {
+            if parts[2] == "1" { return "\(y1)-\(y2)-2" }
+            return "\(y2)-\(y2 + 1)-1"
+        }
+        return canonicalTermID(from: nil)
+    }
+
+    var availableTermIDs: [String] {
+        var set = Set(knownTermIDs)
+        set.insert(latestAcademicTermID)
+        set.insert(selectedTermID)
+        return set.sorted(by: >)
+    }
+
+    func selectTerm(_ termID: String) {
+        guard !termID.isEmpty, termID != selectedTermID else { return }
+        if !knownTermIDs.contains(termID) {
+            knownTermIDs = (knownTermIDs + [termID]).sorted(by: >)
+        }
+        selectedTermID = termID
+        persist()
+    }
+
+    @discardableResult
+    func createNextTerm() -> String {
+        let base = availableTermIDs.first ?? latestAcademicTermID
+        let next = Self.nextTermID(after: base)
+        if !knownTermIDs.contains(next) {
+            knownTermIDs = (knownTermIDs + [next]).sorted(by: >)
+        }
+        if next > latestAcademicTermID {
+            latestAcademicTermID = next
+        }
+        selectedTermID = next
+        persist()
+        return next
+    }
+
+    /// Persists synced courses per semester so courses NEVER vanish if the academic portal drops
+    /// or returns empty. When a genuinely newer semester arrives from BUPT, automatically opens
+    /// a fresh semester view while preserving all prior semesters intact forever.
+    func absorbCurriculum(from academics: AcademicsStore) {
+        guard !academics.isDemoMode, !loadFailed else { return }
+        let curriculum = academics.data.curriculum
+        var freshMap: [String: CourseEntryMeta] = [:]
+        for week in curriculum.keys.sorted() {
+            for course in curriculum[week] ?? [] {
+                let name = course.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let key = Self.normalizeCourseKey(name)
+                guard !key.isEmpty else { continue }
+                var item = freshMap[key] ?? CourseEntryMeta(
+                    id: key, name: name, teacher: course.teacher,
+                    location: course.location, credit: course.credit, isCustom: false
+                )
+                if item.teacher.isEmpty { item.teacher = course.teacher }
+                if item.location.isEmpty { item.location = course.location }
+                if item.credit.isEmpty { item.credit = course.credit }
+                freshMap[key] = item
+            }
+        }
+        // CRITICAL: Never clear saved courses when portal returns empty or session drops!
+        guard !freshMap.isEmpty else { return }
+
+        let termID = Self.canonicalTermID(from: academics.data.term)
+        var merged: [String: CourseEntryMeta] = [:]
+        for existing in syncedCoursesByTerm[termID] ?? [] {
+            merged[existing.id] = existing
+        }
+        for (key, var item) in freshMap {
+            item.termID = termID
+            if var old = merged[key] {
+                if !item.teacher.isEmpty { old.teacher = item.teacher }
+                if !item.location.isEmpty { old.location = item.location }
+                if !item.credit.isEmpty { old.credit = item.credit }
+                old.termID = termID
+                merged[key] = old
+            } else {
+                merged[key] = item
+            }
+            curriculumNames[key] = item.name
+            courseNames[key] = item.name
+        }
+
+        let sortedList = merged.values.sorted { $0.id < $1.id }
+        var changed = syncedCoursesByTerm[termID] != sortedList
+        syncedCoursesByTerm[termID] = sortedList
+
+        if !knownTermIDs.contains(termID) {
+            knownTermIDs = (knownTermIDs + [termID]).sorted(by: >)
+            changed = true
+        }
+        // Entering a brand-new semester automatically switches to fresh new semester workspace without wiping history!
+        if termID > latestAcademicTermID {
+            latestAcademicTermID = termID
+            selectedTermID = termID
+            changed = true
+        }
+        if changed { persist() }
     }
 
     nonisolated static func normalizeCourseKey(_ name: String) -> String {
@@ -97,6 +323,11 @@ final class CourseNotebookStore: ObservableObject {
 
     func albumKey(courseKey: String, kind: CoursePhotoKind) -> String {
         "\(courseKey)|\(kind.rawValue)"
+    }
+
+    private func effectiveTerm(_ termID: String?) -> String {
+        if let termID, !termID.isEmpty { return termID }
+        return selectedTermID
     }
 
     func setSortMode(_ mode: CourseSortMode) {
@@ -117,7 +348,20 @@ final class CourseNotebookStore: ObservableObject {
         persist()
     }
 
-    func allCourses(merging academics: AcademicsStore) -> [CourseEntryMeta] {
+    func termStats(for termID: String) -> (courses: Int, classPhotos: Int, homeworkPhotos: Int, notes: Int) {
+        let termPhotos = photos.filter { ($0.termID ?? latestAcademicTermID) == termID }
+        let classP = termPhotos.filter { $0.kind == .classNotes }.count
+        let hwP = termPhotos.count - classP
+        let termNotes = notes.filter { ($0.termID ?? latestAcademicTermID) == termID }.count
+        var keys = Set((syncedCoursesByTerm[termID] ?? []).map(\.id))
+        for c in customCourses where (c.termID ?? latestAcademicTermID) == termID { keys.insert(c.id) }
+        for p in termPhotos { keys.insert(p.courseKey) }
+        for n in notes where (n.termID ?? latestAcademicTermID) == termID { keys.insert(n.courseKey) }
+        return (keys.count, classP, hwP, termNotes)
+    }
+
+    func allCourses(merging academics: AcademicsStore, termID: String? = nil) -> [CourseEntryMeta] {
+        let activeTerm = effectiveTerm(termID)
         var entries: [String: CourseEntryMeta] = [:]
         func merge(_ entry: CourseEntryMeta) {
             guard !entry.id.isEmpty else { return }
@@ -125,34 +369,51 @@ final class CourseNotebookStore: ObservableObject {
             if result.teacher.isEmpty { result.teacher = entry.teacher }
             if result.location.isEmpty { result.location = entry.location }
             if result.credit.isEmpty { result.credit = entry.credit }
+            result.termID = activeTerm
             entries[entry.id] = result
         }
-        let curriculum = academics.data.curriculum
-        for week in curriculum.keys.sorted() {
-            for course in curriculum[week] ?? [] {
-                let name = course.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                merge(CourseEntryMeta(id: Self.normalizeCourseKey(name), name: name, teacher: course.teacher,
-                                      location: course.location, credit: course.credit, isCustom: false))
+
+        // 1. Persisted synced courses for this semester (NEVER vanishes if academics is offline/empty!)
+        for saved in syncedCoursesByTerm[activeTerm] ?? [] {
+            merge(saved)
+        }
+
+        // 2. Live academics curriculum ONLY if it belongs to this activeTerm
+        let liveTerm = Self.canonicalTermID(from: academics.data.term)
+        if liveTerm == activeTerm {
+            let curriculum = academics.data.curriculum
+            for week in curriculum.keys.sorted() {
+                for course in curriculum[week] ?? [] {
+                    let name = course.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    merge(CourseEntryMeta(id: Self.normalizeCourseKey(name), name: name, teacher: course.teacher,
+                                          location: course.location, credit: course.credit, isCustom: false, termID: activeTerm))
+                }
             }
         }
-        curriculumNames = entries.mapValues(\.name)
-        for course in customCourses { merge(course) }
+        for (k, v) in entries { curriculumNames[k] = v.name }
 
+        // 3. Custom courses belonging to this semester
+        for course in customCourses where (course.termID ?? latestAcademicTermID) == activeTerm {
+            merge(course)
+        }
+
+        // 4. Activity (photos & notes) scoped to this semester
         var photoTotals: [String: Int] = [:]
         var noteTotals: [String: Int] = [:]
         var activity: [String: Date] = [:]
-        for photo in photos {
+        for photo in photos where (photo.termID ?? latestAcademicTermID) == activeTerm {
             photoTotals[photo.courseKey, default: 0] += 1
             activity[photo.courseKey] = max(activity[photo.courseKey] ?? .distantPast, photo.capturedAt)
         }
-        for note in notes {
+        for note in notes where (note.termID ?? latestAcademicTermID) == activeTerm {
             noteTotals[note.courseKey, default: 0] += 1
             activity[note.courseKey] = max(activity[note.courseKey] ?? .distantPast, note.updatedAt)
         }
         for key in activity.keys where entries[key] == nil {
             entries[key] = CourseEntryMeta(id: key, name: courseNames[key] ?? key, teacher: "",
-                                           location: "", credit: "", isCustom: false)
+                                           location: "", credit: "", isCustom: false, termID: activeTerm)
         }
+
         func byPhotoCountDesc(_ lhs: CourseEntryMeta, _ rhs: CourseEntryMeta) -> Bool {
             let lhsPhotos = photoTotals[lhs.id, default: 0]
             let rhsPhotos = photoTotals[rhs.id, default: 0]
@@ -170,36 +431,43 @@ final class CourseNotebookStore: ObservableObject {
         guard sortMode == .manual, !customCourseOrder.isEmpty else {
             return entries.values.sorted(by: byPhotoCountDesc)
         }
-        // Keep saved positions, then sort only courses added since the last drag.
         let ordered = customCourseOrder.compactMap { entries.removeValue(forKey: $0) }
         return ordered + entries.values.sorted(by: byPhotoCountDesc)
     }
 
     @discardableResult
-    func addCustomCourse(name: String, teacher: String = "", location: String = "") -> CourseEntryMeta {
+    func addCustomCourse(name: String, teacher: String = "", location: String = "", termID: String? = nil) -> CourseEntryMeta {
+        let activeTerm = effectiveTerm(termID)
         let key = Self.normalizeCourseKey(name)
         let course = CourseEntryMeta(id: key, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                      teacher: teacher.trimmingCharacters(in: .whitespacesAndNewlines),
                                      location: location.trimmingCharacters(in: .whitespacesAndNewlines),
-                                     credit: "", isCustom: true)
-        if let existing = customCourses.first(where: { $0.id == key }) { return existing }
+                                     credit: "", isCustom: true, termID: activeTerm)
+        if let existing = customCourses.first(where: { $0.id == key && ($0.termID ?? latestAcademicTermID) == activeTerm }) {
+            return existing
+        }
         guard !key.isEmpty else { statusMessage = "请输入课程名称。"; return course }
         customCourses.append(course)
         courseNames[key] = course.name
+        if !knownTermIDs.contains(activeTerm) { knownTermIDs = (knownTermIDs + [activeTerm]).sorted(by: >) }
         persist()
         return course
     }
 
-    func deleteCustomCourse(_ courseKey: String) {
-        customCourses.removeAll { $0.id == courseKey }
-        if latestActivityDate(courseKey: courseKey) == nil {
+    func deleteCustomCourse(_ courseKey: String, termID: String? = nil) {
+        let activeTerm = effectiveTerm(termID)
+        customCourses.removeAll { $0.id == courseKey && ($0.termID ?? latestAcademicTermID) == activeTerm }
+        if latestActivityDate(courseKey: courseKey, termID: activeTerm) == nil {
             customCourseOrder.removeAll { $0 == courseKey }
         }
         persist()
     }
 
-    func groupedPhotos(courseKey: String, kind: CoursePhotoKind) -> [CoursePhotoDateGroup] {
-        let matching = photos.filter { $0.courseKey == courseKey && $0.kind == kind }
+    func groupedPhotos(courseKey: String, kind: CoursePhotoKind, termID: String? = nil) -> [CoursePhotoDateGroup] {
+        let activeTerm = effectiveTerm(termID)
+        let matching = photos.filter {
+            $0.courseKey == courseKey && $0.kind == kind && ($0.termID ?? latestAcademicTermID) == activeTerm
+        }
         let groups = Dictionary(grouping: matching, by: \.sessionDateKey)
         return groups.map { key, records in
             let sorted = records.sorted {
@@ -210,26 +478,37 @@ final class CourseNotebookStore: ObservableObject {
         }.sorted { $0.dateKey > $1.dateKey }
     }
 
-    func totalPhotoCount(courseKey: String) -> Int {
-        photos.lazy.filter { $0.courseKey == courseKey }.count
+    func totalPhotoCount(courseKey: String, termID: String? = nil) -> Int {
+        let activeTerm = effectiveTerm(termID)
+        let fallback = latestAcademicTermID
+        return photos.lazy.filter { $0.courseKey == courseKey && ($0.termID ?? fallback) == activeTerm }.count
     }
 
-    func photoCount(courseKey: String, kind: CoursePhotoKind) -> Int {
-        photos.lazy.filter { $0.courseKey == courseKey && $0.kind == kind }.count
+    func photoCount(courseKey: String, kind: CoursePhotoKind, termID: String? = nil) -> Int {
+        let activeTerm = effectiveTerm(termID)
+        let fallback = latestAcademicTermID
+        return photos.lazy.filter {
+            $0.courseKey == courseKey && $0.kind == kind && ($0.termID ?? fallback) == activeTerm
+        }.count
     }
 
-    func noteCount(courseKey: String) -> Int {
-        notes.lazy.filter { $0.courseKey == courseKey }.count
+    func noteCount(courseKey: String, termID: String? = nil) -> Int {
+        let activeTerm = effectiveTerm(termID)
+        let fallback = latestAcademicTermID
+        return notes.lazy.filter { $0.courseKey == courseKey && ($0.termID ?? fallback) == activeTerm }.count
     }
 
-    func latestActivityDate(courseKey: String) -> Date? {
-        let photo = photos.lazy.filter { $0.courseKey == courseKey }.map(\.capturedAt).max()
-        let note = notes.lazy.filter { $0.courseKey == courseKey }.map(\.updatedAt).max()
+    func latestActivityDate(courseKey: String, termID: String? = nil) -> Date? {
+        let activeTerm = effectiveTerm(termID)
+        let fallback = latestAcademicTermID
+        let photo = photos.lazy.filter { $0.courseKey == courseKey && ($0.termID ?? fallback) == activeTerm }.map(\.capturedAt).max()
+        let note = notes.lazy.filter { $0.courseKey == courseKey && ($0.termID ?? fallback) == activeTerm }.map(\.updatedAt).max()
         return [photo, note].compactMap { $0 }.max()
     }
 
-    func notes(for courseKey: String) -> [CourseFreeNote] {
-        notes.filter { $0.courseKey == courseKey }.sorted {
+    func notes(for courseKey: String, termID: String? = nil) -> [CourseFreeNote] {
+        let activeTerm = effectiveTerm(termID)
+        return notes.filter { $0.courseKey == courseKey && ($0.termID ?? latestAcademicTermID) == activeTerm }.sorted {
             if $0.isPinned != $1.isPinned { return $0.isPinned }
             return $0.updatedAt > $1.updatedAt
         }
@@ -264,16 +543,17 @@ final class CourseNotebookStore: ObservableObject {
     }
 
     @discardableResult
-    func saveCapturedPhoto(_ image: UIImage, courseName: String, kind: CoursePhotoKind, sessionDate: Date) async -> Bool {
-        await importPickedAssets([], fallbackImages: [image], courseName: courseName, kind: kind, sessionDate: sessionDate) == 1
+    func saveCapturedPhoto(_ image: UIImage, courseName: String, kind: CoursePhotoKind, sessionDate: Date, termID: String? = nil) async -> Bool {
+        await importPickedAssets([], fallbackImages: [image], courseName: courseName, kind: kind, sessionDate: sessionDate, termID: termID) == 1
     }
 
     @discardableResult
     func importPickedAssets(_ assetIds: [String], fallbackImages: [UIImage], courseName: String,
-                            kind: CoursePhotoKind, sessionDate: Date) async -> Int {
+                            kind: CoursePhotoKind, sessionDate: Date, termID: String? = nil) async -> Int {
         let name = courseName.trimmingCharacters(in: .whitespacesAndNewlines)
         let ids = Set(assetIds.filter { !$0.isEmpty })
         guard !name.isEmpty, !ids.isEmpty || !fallbackImages.isEmpty else { return 0 }
+        let activeTerm = effectiveTerm(termID)
         await beginAlbumOperation()
         defer { endAlbumOperation() }
         guard await authorizeWrite() else { return 0 }
@@ -287,17 +567,19 @@ final class CourseNotebookStore: ObservableObject {
             courseNames[key] = name
             var updated = photos
             var indices: [String: Int] = [:]
-            for (index, photo) in photos.enumerated() where photo.courseKey == key && photo.kind == kind {
+            for (index, photo) in photos.enumerated()
+                where photo.courseKey == key && photo.kind == kind && (photo.termID ?? latestAcademicTermID) == activeTerm {
                 indices[photo.assetLocalIdentifier] = index
             }
             for (id, date) in assets {
                 if indices[id] == nil {
                     updated.append(CoursePhotoRecord(courseKey: key, kind: kind, assetLocalIdentifier: id,
-                                                     sessionDateKey: session, capturedAt: date))
+                                                     sessionDateKey: session, capturedAt: date, termID: activeTerm))
                     count += 1
                 }
             }
             photos = updated
+            if !knownTermIDs.contains(activeTerm) { knownTermIDs = (knownTermIDs + [activeTerm]).sorted(by: >) }
             persist()
         }
 
@@ -310,7 +592,6 @@ final class CourseNotebookStore: ObservableObject {
                 if result.attachedIds.count < ids.count { statusMessage = "部分照片无法访问，请检查照片访问权限。" }
             } catch { statusMessage = "导入失败，\(error.localizedDescription)" }
         }
-        // The picker supplies fallback images only for items without identifiers.
         for image in fallbackImages {
             if Task.isCancelled { break }
             do {
@@ -393,7 +674,7 @@ final class CourseNotebookStore: ObservableObject {
         }
     }
 
-    func syncCourseAlbum(courseName: String, kind: CoursePhotoKind) async {
+    func syncCourseAlbum(courseName: String, kind: CoursePhotoKind, termID: String? = nil) async {
         guard !isDemo else { return }
         let name = courseName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, photoManager.canRead, !loadFailed else { return }
@@ -401,7 +682,7 @@ final class CourseNotebookStore: ObservableObject {
         defer { endAlbumOperation() }
         isSyncing = true
         defer { isSyncing = false }
-        await syncSingleAlbumUnlocked(courseName: name, kind: kind)
+        await syncSingleAlbumUnlocked(courseName: name, kind: kind, termID: effectiveTerm(termID))
     }
 
     func syncAllKnownAlbums() async {
@@ -442,11 +723,11 @@ final class CourseNotebookStore: ObservableObject {
 
         for target in targets {
             if Task.isCancelled { break }
-            await syncSingleAlbumUnlocked(courseName: target.name, kind: target.kind)
+            await syncSingleAlbumUnlocked(courseName: target.name, kind: target.kind, termID: selectedTermID)
         }
     }
 
-    private func syncSingleAlbumUnlocked(courseName: String, kind: CoursePhotoKind) async {
+    private func syncSingleAlbumUnlocked(courseName: String, kind: CoursePhotoKind, termID: String) async {
         let key = Self.normalizeCourseKey(courseName)
         let token = albumKey(courseKey: key, kind: kind)
         let savedId = albumIdentifiers[token]
@@ -454,7 +735,6 @@ final class CourseNotebookStore: ObservableObject {
 
         do {
             guard let snap = try await photoManager.snapshot(courseName: courseName, kind: kind, savedAlbumId: savedId) else {
-                // Album was deleted externally in Apple Photos (only prune when we previously linked it and have full readWrite access).
                 if savedId != nil && authStatus == .authorized {
                     albumIdentifiers.removeValue(forKey: token)
                     let before = photos.count
@@ -489,12 +769,15 @@ final class CourseNotebookStore: ObservableObject {
 
             let existingIds = Set(updated.filter { $0.courseKey == key && $0.kind == kind }.map(\.assetLocalIdentifier))
             for asset in snap.assets where !existingIds.contains(asset.assetId) {
+                let inferredTerm = Self.canonicalTermID(from: nil, fallbackDate: asset.creationDate)
+                let chosenTerm = knownTermIDs.contains(inferredTerm) ? inferredTerm : termID
                 updated.append(CoursePhotoRecord(
                     courseKey: key,
                     kind: kind,
                     assetLocalIdentifier: asset.assetId,
                     sessionDateKey: Self.dateKey(for: asset.creationDate),
-                    capturedAt: asset.creationDate
+                    capturedAt: asset.creationDate,
+                    termID: chosenTerm
                 ))
                 changed = true
             }
@@ -511,7 +794,8 @@ final class CourseNotebookStore: ObservableObject {
     // MARK: - Freeform Notes (随心记)
 
     @discardableResult
-    func createNote(courseName: String, sessionDate: Date) -> CourseFreeNote {
+    func createNote(courseName: String, sessionDate: Date, termID: String? = nil) -> CourseFreeNote {
+        let activeTerm = effectiveTerm(termID)
         let name = courseName.trimmingCharacters(in: .whitespacesAndNewlines)
         let key = Self.normalizeCourseKey(name)
         if !key.isEmpty { courseNames[key] = name }
@@ -522,9 +806,11 @@ final class CourseNotebookStore: ObservableObject {
             sessionDateKey: Self.dateKey(for: sessionDate),
             isPinned: false,
             createdAt: .now,
-            updatedAt: .now
+            updatedAt: .now,
+            termID: activeTerm
         )
         notes.insert(note, at: 0)
+        if !knownTermIDs.contains(activeTerm) { knownTermIDs = (knownTermIDs + [activeTerm]).sorted(by: >) }
         persist()
         return note
     }
@@ -532,6 +818,7 @@ final class CourseNotebookStore: ObservableObject {
     func saveNote(_ note: CourseFreeNote) {
         var edited = note
         edited.updatedAt = .now
+        if edited.termID == nil { edited.termID = selectedTermID }
         if let idx = notes.firstIndex(where: { $0.id == edited.id }) {
             notes[idx] = edited
         } else {
@@ -571,7 +858,11 @@ final class CourseNotebookStore: ObservableObject {
                                       "demo:board-4", "demo:hw-1", "demo:hw-2"]
         guard isEmpty || (photos.count == legacyIDs.count && Set(photos.map(\.assetLocalIdentifier)) == legacyIDs)
         else { return }
-        let all = allCourses(merging: academics)
+        let term = Self.canonicalTermID(from: academics.data.term)
+        latestAcademicTermID = term
+        selectedTermID = term
+        knownTermIDs = [term]
+        let all = allCourses(merging: academics, termID: term)
         guard all.count >= 3 else { return }
 
         let cal = CampusTime.calendar
@@ -583,20 +874,19 @@ final class CourseNotebookStore: ObservableObject {
             [
                 CoursePhotoRecord(courseKey: second.id, kind: .classNotes, assetLocalIdentifier: "demo:board-5",
                                   sessionDateKey: Self.dateKey(for: fiveDaysAgo), capturedAt: fiveDaysAgo,
-                                  caption: "组合逻辑与德摩根定律"),
+                                  caption: "组合逻辑与德摩根定律", termID: term),
                 CoursePhotoRecord(courseKey: second.id, kind: .homework, assetLocalIdentifier: "demo:hw-3",
                                   sessionDateKey: Self.dateKey(for: today), capturedAt: today,
-                                  caption: "半加器真值表与逻辑表达式"),
+                                  caption: "半加器真值表与逻辑表达式", termID: term),
                 CoursePhotoRecord(courseKey: third.id, kind: .classNotes, assetLocalIdentifier: "demo:board-6",
                                   sessionDateKey: Self.dateKey(for: today), capturedAt: today,
-                                  caption: "分部积分公式推导")
+                                  caption: "分部积分公式推导", termID: term)
             ]
         }
 
-        // Upgrade only the original six demo assets, preserving their IDs, captions and notes.
         if !isEmpty {
-            guard let second = all.first(where: { totalPhotoCount(courseKey: $0.id) == 1 }),
-                  let third = all.first(where: { totalPhotoCount(courseKey: $0.id) == 0 }) else { return }
+            guard let second = all.first(where: { totalPhotoCount(courseKey: $0.id, termID: term) == 1 }),
+                  let third = all.first(where: { totalPhotoCount(courseKey: $0.id, termID: term) == 0 }) else { return }
             courseNames[third.id] = third.name
             photos += additionalPhotos(second: second, third: third)
             persist()
@@ -616,22 +906,22 @@ final class CourseNotebookStore: ObservableObject {
         photos = [
             CoursePhotoRecord(courseKey: c1.id, kind: .classNotes, assetLocalIdentifier: "demo:board-1",
                               sessionDateKey: Self.dateKey(for: today), capturedAt: today,
-                              caption: "第 6 章 · 调制解调频谱推导板书"),
+                              caption: "第 6 章 · 调制解调频谱推导板书", termID: term),
             CoursePhotoRecord(courseKey: c1.id, kind: .classNotes, assetLocalIdentifier: "demo:board-2",
                               sessionDateKey: Self.dateKey(for: today), capturedAt: today.addingTimeInterval(-600),
-                              caption: "正交调制框图与信噪比对比"),
+                              caption: "正交调制框图与信噪比对比", termID: term),
             CoursePhotoRecord(courseKey: c1.id, kind: .classNotes, assetLocalIdentifier: "demo:board-3",
                               sessionDateKey: Self.dateKey(for: twoDaysAgo), capturedAt: twoDaysAgo,
-                              caption: "香农公式带宽极限例题"),
+                              caption: "香农公式带宽极限例题", termID: term),
             CoursePhotoRecord(courseKey: c1.id, kind: .homework, assetLocalIdentifier: "demo:hw-1",
                               sessionDateKey: Self.dateKey(for: today), capturedAt: today,
-                              caption: "习题 6.4 手写推导步骤"),
+                              caption: "习题 6.4 手写推导步骤", termID: term),
             CoursePhotoRecord(courseKey: c1.id, kind: .homework, assetLocalIdentifier: "demo:hw-2",
                               sessionDateKey: Self.dateKey(for: fiveDaysAgo), capturedAt: fiveDaysAgo,
-                              caption: "第 5 次作业批改订正"),
+                              caption: "第 5 次作业批改订正", termID: term),
             CoursePhotoRecord(courseKey: c2.id, kind: .classNotes, assetLocalIdentifier: "demo:board-4",
                               sessionDateKey: Self.dateKey(for: twoDaysAgo), capturedAt: twoDaysAgo,
-                              caption: "时序逻辑状态转移图")
+                              caption: "时序逻辑状态转移图", termID: term)
         ] + additionalPhotos(second: c2, third: c3)
 
         notes = [
@@ -642,7 +932,8 @@ final class CourseNotebookStore: ObservableObject {
                 sessionDateKey: Self.dateKey(for: today),
                 isPinned: true,
                 createdAt: today,
-                updatedAt: today
+                updatedAt: today,
+                termID: term
             ),
             CourseFreeNote(
                 courseKey: c1.id,
@@ -651,7 +942,8 @@ final class CourseNotebookStore: ObservableObject {
                 sessionDateKey: Self.dateKey(for: twoDaysAgo),
                 isPinned: false,
                 createdAt: twoDaysAgo,
-                updatedAt: twoDaysAgo
+                updatedAt: twoDaysAgo,
+                termID: term
             ),
             CourseFreeNote(
                 courseKey: c2.id,
@@ -660,7 +952,8 @@ final class CourseNotebookStore: ObservableObject {
                 sessionDateKey: Self.dateKey(for: twoDaysAgo),
                 isPinned: false,
                 createdAt: twoDaysAgo,
-                updatedAt: twoDaysAgo
+                updatedAt: twoDaysAgo,
+                termID: term
             )
         ]
         persist()

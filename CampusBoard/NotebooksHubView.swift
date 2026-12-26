@@ -21,7 +21,8 @@ struct NotebooksHubView: View {
     @State private var draggingCourseID: String?
 
     var body: some View {
-        let courses = notebooks.allCourses(merging: academics)
+        let activeTerm = notebooks.selectedTermID
+        let courses = notebooks.allCourses(merging: academics, termID: activeTerm)
         let courseIDs = courses.map(\.id)
         let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let results = keyword.isEmpty ? courses : courses.filter { course in
@@ -32,6 +33,8 @@ struct NotebooksHubView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     CampusHeader(title: "课程笔记") {
+                        termSwitcherPill
+
                         Button {
                             withAnimation(.snappy) {
                                 searching.toggle()
@@ -55,7 +58,7 @@ struct NotebooksHubView: View {
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                     if keyword.isEmpty {
-                        overview(courseCount: courses.count)
+                        overview(termID: activeTerm, courseCount: courses.count)
                     }
                     if let message = notebooks.statusMessage {
                         Label(message, systemImage: "info.circle")
@@ -102,10 +105,13 @@ struct NotebooksHubView: View {
                 presenting: courseToDelete
             ) { course in
                 Button("删除「\(course.name)」", role: .destructive) {
-                    notebooks.deleteCustomCourse(course.id)
+                    notebooks.deleteCustomCourse(course.id, termID: activeTerm)
                 }
             } message: { _ in
                 Text("已有照片和随心记会保留。含有这些记录的课程仍会显示在列表中。")
+            }
+            .onChange(of: academics.syncToken, initial: true) { _, _ in
+                notebooks.absorbCurriculum(from: academics)
             }
             .onChange(of: Set(courseIDs), initial: true) { _, _ in
                 notebooks.scheduleSync()
@@ -113,6 +119,45 @@ struct NotebooksHubView: View {
             }
             .onDisappear { draggingCourseID = nil }
         }
+    }
+
+    private var termSwitcherPill: some View {
+        Menu {
+            ForEach(notebooks.availableTermIDs, id: \.self) { termID in
+                let stats = notebooks.termStats(for: termID)
+                let label = CourseNotebookStore.termDisplayName(termID)
+                let isCurrent = termID == notebooks.latestAcademicTermID
+                Button {
+                    withAnimation(.snappy) { notebooks.selectTerm(termID) }
+                } label: {
+                    let suffix = isCurrent ? " · 当前" : (stats.courses > 0 ? " · \(stats.courses) 门" : "")
+                    if termID == notebooks.selectedTermID {
+                        Label("\(label)\(suffix)", systemImage: "checkmark")
+                    } else {
+                        Text("\(label)\(suffix)")
+                    }
+                }
+            }
+            Divider()
+            Button {
+                withAnimation(.snappy) { _ = notebooks.createNextTerm() }
+            } label: {
+                Label("开启新学期", systemImage: "calendar.badge.plus")
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(CourseNotebookStore.termShortName(notebooks.selectedTermID))
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .fixedSize()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 36)
+            .background { CampusGlass(radius: 18) }
+        }
+        .accessibilityLabel("切换学期")
     }
 
     private var sortHeader: some View {
@@ -195,14 +240,14 @@ struct NotebooksHubView: View {
         path = [Destination(course: course, tab: tab)]
     }
 
-    private func overview(courseCount: Int) -> some View {
-        let classCount = notebooks.photos.lazy.filter { $0.kind == .classNotes }.count
+    private func overview(termID: String, courseCount: Int) -> some View {
+        let stats = notebooks.termStats(for: termID)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 metric("课程", courseCount)
-                metric("课堂", classCount)
-                metric("作业", notebooks.photos.count - classCount)
-                metric("随心记", notebooks.notes.count)
+                metric("课堂", stats.classPhotos)
+                metric("作业", stats.homeworkPhotos)
+                metric("随心记", stats.notes)
             }
             if !academics.active {
                 Button { nav.tab = 2 } label: {
@@ -293,11 +338,12 @@ private struct NotebookCourseCard: View {
         let credit = course.credit.isEmpty || course.credit.hasSuffix("学分") ? course.credit : "\(course.credit) 学分"
         let meta = [course.teacher, course.location, credit]
             .filter { !$0.isEmpty }.joined(separator: " · ")
-        let total = notebooks.totalPhotoCount(courseKey: course.id)
-        let photos = notebooks.photoCount(courseKey: course.id, kind: .classNotes)
+        let term = course.termID ?? notebooks.selectedTermID
+        let total = notebooks.totalPhotoCount(courseKey: course.id, termID: term)
+        let photos = notebooks.photoCount(courseKey: course.id, kind: .classNotes, termID: term)
         let homework = total - photos
-        let notes = notebooks.noteCount(courseKey: course.id)
-        let date = notebooks.latestActivityDate(courseKey: course.id)
+        let notes = notebooks.noteCount(courseKey: course.id, termID: term)
+        let date = notebooks.latestActivityDate(courseKey: course.id, termID: term)
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 Text(course.name)
@@ -364,9 +410,8 @@ private struct AddCustomCourseSheet: View {
 
     var body: some View {
         let key = CourseNotebookStore.normalizeCourseKey(name)
-        // A history-only notebook can regain its custom teacher and classroom.
-        let duplicate = notebooks.customCourses.contains { $0.id == key } ||
-            academics.data.curriculum.values.joined().contains { CourseNotebookStore.normalizeCourseKey($0.name) == key }
+        let activeTerm = notebooks.selectedTermID
+        let duplicate = notebooks.allCourses(merging: academics, termID: activeTerm).contains { $0.id == key }
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -397,7 +442,7 @@ private struct AddCustomCourseSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("添加") {
-                        notebooks.addCustomCourse(name: name, teacher: teacher, location: location)
+                        notebooks.addCustomCourse(name: name, teacher: teacher, location: location, termID: activeTerm)
                         onAdd()
                         dismiss()
                     }

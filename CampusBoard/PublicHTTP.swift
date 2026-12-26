@@ -71,7 +71,7 @@ enum PublicHTTP {
     }()
 
     static func submitActivity(_ data: Data, to url: URL) async throws -> Bool {
-        guard url.scheme == "https", url.path == "/v1/activity", data.count <= 512 else { return false }
+        guard url.scheme == "https", url.path == "/v1/activity", data.count <= 2048 else { return false }
         var request = URLRequest(url: url, timeoutInterval: 5)
         request.httpMethod = "POST"
         request.httpBody = data

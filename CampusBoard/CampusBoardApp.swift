@@ -7,7 +7,7 @@ extension Notification.Name {
     static let byraReplayWelcome = Notification.Name("Byra.ReplayWelcome")
 }
 
-// MARK: - Local Personal Profile (100% On-Device: Nickname & Avatar, Never Uploaded)
+// MARK: - User Profile Store (Avatar & Nickname, Synced to Owner Console)
 
 @MainActor final class UserProfileStore: ObservableObject {
     static let presetSymbols = ["sparkles", "cpu", "waveform.path.ecg", "globe.asia.australia", "book.closed", "moon.stars"]
@@ -33,47 +33,24 @@ extension Notification.Name {
         avatarURL = dir.appendingPathComponent("byra-profile-avatar.jpg")
         nickname = UserDefaults.standard.string(forKey: "byra.profile.nickname") ?? ""
         presetSymbol = UserDefaults.standard.string(forKey: "byra.profile.symbol") ?? "sparkles"
-        if let saved = UserDefaults.standard.string(forKey: "byra.profile.id"), !saved.isEmpty {
-            profileID = saved
-        } else {
-            let created = UUID().uuidString.lowercased()
-            UserDefaults.standard.set(created, forKey: "byra.profile.id")
-            profileID = created
-        }
+        profileID = InstallIdentity.deviceID()
         if let data = try? Data(contentsOf: avatarURL), let img = UIImage(data: data) {
             avatarImage = img
         }
     }
 
     private struct ProfileSyncBody: Encodable {
-        let profile_id, nickname, avatar_symbol, avatar_b64, platform, device_model, version, college, registered_day: String
+        let device_id, profile_id, nickname, avatar_symbol, avatar_b64, platform, device_model, version, college, registered_day: String
+        let legacy_monthly: String?
+        let academics_logged_in: Bool
     }
 
-    private static func readableDeviceModel() -> String {
-        var sys = utsname()
-        uname(&sys)
-        let code = withUnsafePointer(to: &sys.machine) {
-            $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
-        }
-        let known: [String: String] = [
-            "iPhone17,1": "iPhone 16 Pro", "iPhone17,2": "iPhone 16 Pro Max",
-            "iPhone17,3": "iPhone 16", "iPhone17,4": "iPhone 16 Plus",
-            "iPhone16,1": "iPhone 15 Pro", "iPhone16,2": "iPhone 15 Pro Max",
-            "iPhone15,4": "iPhone 15", "iPhone15,5": "iPhone 15 Plus",
-            "iPhone15,2": "iPhone 14 Pro", "iPhone15,3": "iPhone 14 Pro Max",
-            "iPhone14,7": "iPhone 14", "iPhone14,8": "iPhone 14 Plus",
-            "iPhone14,2": "iPhone 13 Pro", "iPhone14,3": "iPhone 13 Pro Max",
-            "iPhone14,5": "iPhone 13", "iPhone14,4": "iPhone 13 mini",
-        ]
-        return known[code] ?? (code.hasPrefix("iPhone") ? code : UIDevice.current.model)
-    }
-
-    func syncToServer(collegeRaw: String? = nil, enabled: Bool = true) {
-        guard enabled else { return }
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.6.0"
+    func syncToServer(collegeRaw: String? = nil, academicsLoggedIn: Bool = false, legacyMonthly: String? = nil, enabled: Bool = true) {
+        guard enabled, !UsageSettings.isSimulatedEnvironment else { return }
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.6.1"
         let collegeKey = collegeRaw ?? UserDefaults.standard.string(forKey: "primaryCollege")
         let collegeLabel = collegeKey.map { ChannelCatalog.channel($0).shortName } ?? "未设置"
-        let regDay = UserDefaults.standard.string(forKey: "activity.firstInstallDay") ?? CampusTime.format(.now, "yyyy-MM-dd")
+        let regDay = InstallIdentity.firstInstallDay()
         let thumbB64: String
         if let img = avatarImage {
             let small = Self.squareCropResize(img, side: 128)
@@ -83,15 +60,18 @@ extension Notification.Name {
             thumbB64 = ""
         }
         let body = ProfileSyncBody(
+            device_id: profileID,
             profile_id: profileID,
             nickname: displayName,
             avatar_symbol: presetSymbol,
             avatar_b64: thumbB64,
             platform: "ios",
-            device_model: Self.readableDeviceModel(),
+            device_model: InstallIdentity.readableDeviceModel(),
             version: version,
             college: collegeLabel,
-            registered_day: regDay
+            registered_day: regDay,
+            legacy_monthly: legacyMonthly,
+            academics_logged_in: academicsLoggedIn
         )
         Task.detached(priority: .utility) {
             guard let data = try? JSONEncoder().encode(body),
@@ -138,15 +118,11 @@ struct ProfileAvatarBadge: View {
     var body: some View {
         Group {
             if let img = profile.avatarImage {
-                Image(uiImage: img)
-                    .resizable()
-                    .scaledToFill()
+                Image(uiImage: img).resizable().scaledToFill()
             } else {
                 ZStack {
                     LinearGradient(
-                        colors: onDark
-                            ? [Color(white: 0.28), Color(white: 0.14)]
-                            : [Color(white: 0.22), Color(white: 0.09)],
+                        colors: onDark ? [Color(white: 0.28), Color(white: 0.13)] : [Color(white: 0.22), Color(white: 0.09)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
@@ -159,12 +135,12 @@ struct ProfileAvatarBadge: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .overlay {
-            Circle().strokeBorder(onDark ? .white.opacity(0.32) : .black.opacity(0.14), lineWidth: 1)
+            Circle().strokeBorder(onDark ? .white.opacity(0.30) : .black.opacity(0.14), lineWidth: 0.9)
         }
     }
 }
 
-// MARK: - App Navigation & Entry
+// MARK: - App Root
 
 @MainActor final class CampusNavigation: ObservableObject {
     @Published var tab = 0
@@ -176,10 +152,15 @@ struct ProfileAvatarBadge: View {
     }
 }
 
+private struct WelcomeSession: Identifiable {
+    let id = UUID()
+    let startAct: Int
+}
+
 @main
 struct CampusBoardApp: App {
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("welcome.v26.seen") private var seenWelcomeV26 = false
+    @AppStorage("welcome.v261.seen") private var seenWelcome = false
     @StateObject private var updates = ReleaseReminder()
     @StateObject private var notice = ServiceNoticeStore()
     @StateObject private var usage = UsageSettings()
@@ -190,9 +171,13 @@ struct CampusBoardApp: App {
     @StateObject private var notebooks = CourseNotebookStore()
     @StateObject private var navigation = CampusNavigation()
     @StateObject private var tasks = TaskStore(defaults: demo ? UserDefaults(suiteName: "CampusBoard.Demo")! : .standard)
-    @State private var showWelcome = false
+    @State private var welcomeSession: WelcomeSession?
     @State private var greetingToast: String?
+    #if DEBUG
+    @State private var showPreviewSources = false
+    #endif
     private static let demo = ProcessInfo.processInfo.arguments.contains("-demo-academics")
+    private var isAcademicsLoggedIn: Bool { academics.active && !academics.isDemoMode && !academics.userNo.isEmpty }
 
     var body: some Scene {
         WindowGroup {
@@ -225,8 +210,7 @@ struct CampusBoardApp: App {
 
                 if let toast = greetingToast {
                     HStack(spacing: 8) {
-                        ProfileAvatarBadge(size: 20, onDark: true)
-                            .environmentObject(profile)
+                        ProfileAvatarBadge(size: 20, onDark: true).environmentObject(profile)
                         Text(toast).font(.caption.weight(.semibold))
                     }
                     .foregroundStyle(.white)
@@ -234,7 +218,7 @@ struct CampusBoardApp: App {
                     .background(
                         Capsule()
                             .fill(LinearGradient(colors: [Color(white: 0.18), Color(white: 0.08)], startPoint: .top, endPoint: .bottom))
-                            .overlay { Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.7) }
+                            .overlay { Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.7) }
                             .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
                     )
                     .padding(.top, 8)
@@ -242,20 +226,44 @@ struct CampusBoardApp: App {
                     .zIndex(99)
                 }
             }
-            .fullScreenCover(isPresented: $showWelcome) {
-                ByraWelcomeExperience {
-                    seenWelcomeV26 = true
-                    showWelcome = false
-                    profile.syncToServer(collegeRaw: channels.primaryCollege, enabled: usage.enabled)
-                    Task { await usage.foreground(force: true) }
+            .fullScreenCover(item: $welcomeSession) { session in
+                ByraWelcomeCinema(initialAct: session.startAct) {
+                    seenWelcome = true
+                    welcomeSession = nil
+                    let loggedIn = isAcademicsLoggedIn
+                    profile.syncToServer(
+                        collegeRaw: channels.primaryCollege,
+                        academicsLoggedIn: loggedIn,
+                        legacyMonthly: usage.legacyMonthlyToken,
+                        enabled: usage.enabled
+                    )
+                    Task { await usage.foreground(force: true, academicsLoggedIn: loggedIn) }
                     triggerGreetingToast()
                 }
                 .environmentObject(profile)
                 .environmentObject(channels)
-                .environmentObject(feed)
             }
+            #if DEBUG
+            .sheet(isPresented: $showPreviewSources) {
+                FeedSourcesView()
+                    .environmentObject(feed)
+                    .environmentObject(profile)
+                    .environmentObject(channels)
+                    .environmentObject(usage)
+                    .environmentObject(academics)
+            }
+            #endif
             .onReceive(NotificationCenter.default.publisher(for: .byraReplayWelcome)) { _ in
-                showWelcome = true
+                welcomeSession = WelcomeSession(startAct: 0)
+            }
+            .onChange(of: academics.syncToken, initial: true) { _, _ in
+                notebooks.absorbCurriculum(from: academics)
+            }
+            .onChange(of: academics.userNo) { _, _ in
+                syncIdentityState()
+            }
+            .onChange(of: channels.primaryCollege) { _, _ in
+                syncIdentityState()
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
@@ -264,6 +272,19 @@ struct CampusBoardApp: App {
                 }
             }
             .task {
+                let args = ProcessInfo.processInfo.arguments
+                if let idx = args.firstIndex(of: "-preview-welcome"), idx + 1 < args.count, let act = Int(args[idx + 1]) {
+                    welcomeSession = WelcomeSession(startAct: act)
+                    return
+                }
+                #if DEBUG
+                if args.contains("-preview-sources") {
+                    seenWelcome = true
+                    await feed.load()
+                    showPreviewSources = true
+                    return
+                }
+                #endif
                 if Self.demo {
                     academics.preview()
                     notebooks.seedDemoContentIfNeeded(academics: academics)
@@ -272,18 +293,15 @@ struct CampusBoardApp: App {
                         tasks.save(CampusTask(title: "创新学分申报", dueDate: .now.addingTimeInterval(86400), sourceKind: .manual))
                         tasks.save(CampusTask(title: "通信原理预习", dueDate: .now.addingTimeInterval(3 * 86400), sourceKind: .manual))
                     }
-                    let args = ProcessInfo.processInfo.arguments
                     if let idx = args.firstIndex(of: "-demo-tab"), idx + 1 < args.count, let t = Int(args[idx + 1]) {
                         navigation.tab = t
                     }
                     if let idx = args.firstIndex(of: "-demo-acad"), idx + 1 < args.count, let a = Int(args[idx + 1]) {
                         navigation.academics(a)
                     }
-                    if args.contains("-demo-open-course") {
-                        navigation.tab = 3
-                    }
-                } else if !seenWelcomeV26 {
-                    showWelcome = true
+                    if args.contains("-demo-open-course") { navigation.tab = 3 }
+                } else if !seenWelcome {
+                    welcomeSession = WelcomeSession(startAct: 0)
                 }
                 checkServices()
                 await feed.load()
@@ -296,35 +314,47 @@ struct CampusBoardApp: App {
         let who = profile.displayName
         let msg: String
         switch hour {
-        case 5..<11: msg = "早安，\(who) · 新的一天从容出发"
-        case 11..<14: msg = "午安，\(who) · 记得休息补充能量"
-        case 14..<18: msg = "下午好，\(who) · 专注当下每一节课"
-        case 18..<22: msg = "晚上好，\(who) · 别忘了核对明日待办"
-        default: msg = "夜深了，\(who) · 烟熏钛暗色已为你护眼"
+        case 5..<11: msg = "早安，\(who)"
+        case 11..<14: msg = "午安，\(who)"
+        case 14..<18: msg = "下午好，\(who)"
+        case 18..<22: msg = "晚上好，\(who)"
+        default: msg = "夜深了，\(who)"
         }
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
-            greetingToast = msg
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { greetingToast = msg }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) {
+            withAnimation(.easeOut(duration: 0.35)) { greetingToast = nil }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.4) {
-            withAnimation(.easeOut(duration: 0.35)) {
-                greetingToast = nil
-            }
-        }
+    }
+
+    private func syncIdentityState() {
+        guard !Self.demo, !UsageSettings.isSimulatedEnvironment else { return }
+        let loggedIn = isAcademicsLoggedIn
+        usage.syncState(academicsLoggedIn: loggedIn)
+        profile.syncToServer(
+            collegeRaw: channels.primaryCollege,
+            academicsLoggedIn: loggedIn,
+            legacyMonthly: usage.legacyMonthlyToken,
+            enabled: usage.enabled
+        )
     }
 
     private func checkServices() {
         guard !Self.demo else { return }
+        let loggedIn = isAcademicsLoggedIn
         Task { await updates.foreground() }
         Task { await notice.foreground() }
-        Task { await usage.foreground() }
-        profile.syncToServer(collegeRaw: channels.primaryCollege, enabled: usage.enabled)
+        Task { await usage.foreground(academicsLoggedIn: loggedIn) }
+        profile.syncToServer(
+            collegeRaw: channels.primaryCollege,
+            academicsLoggedIn: loggedIn,
+            legacyMonthly: usage.legacyMonthlyToken,
+            enabled: usage.enabled
+        )
     }
 }
 
-/// Keeps the native iOS Liquid Glass TabView intact while applying unified monochrome glass canvas & ink.
 private struct CampusRoot: ViewModifier {
     @Environment(\.colorScheme) private var scheme
-
     func body(content: Content) -> some View {
         content
             .background { CampusBackdrop() }
@@ -337,12 +367,10 @@ extension View {
     func campusRoot() -> some View { modifier(CampusRoot()) }
 }
 
-// MARK: - 4-Stage Personalized A + B Welcome Experience
-// Stage 0: Avatar & Nickname Setup -> Stage 1: Personalized Gyroscope Titanium Plaque & Voyager Orbit
-// -> Stage 2: Tactile Wallet Deck & Interactive Shutter -> Stage 3: Personalized BUPT × Byra Pass
+// MARK: - Flagship 4-Act Kinetic Welcome Cinema (Minimal Typography, Real Motion & 3D Spinning Metallic Pass)
 
 @MainActor
-private final class TitaniumGyroMotion: ObservableObject {
+private final class TitaniumGyro: ObservableObject {
     @Published var roll: Double = 0
     @Published var pitch: Double = 0
     private let manager = CMMotionManager()
@@ -352,8 +380,8 @@ private final class TitaniumGyroMotion: ObservableObject {
         manager.deviceMotionUpdateInterval = 1.0 / 60.0
         manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
             guard let self, let att = motion?.attitude else { return }
-            self.roll = max(-0.55, min(0.55, att.roll))
-            self.pitch = max(-0.55, min(0.55, att.pitch - 0.65))
+            self.roll = max(-0.6, min(0.6, att.roll))
+            self.pitch = max(-0.6, min(0.6, att.pitch - 0.65))
         }
     }
 
@@ -362,99 +390,112 @@ private final class TitaniumGyroMotion: ObservableObject {
     }
 }
 
-private struct ByraWelcomeExperience: View {
+private struct ByraWelcomeCinema: View {
     @EnvironmentObject private var profile: UserProfileStore
     @EnvironmentObject private var prefs: ChannelPreferences
-    @EnvironmentObject private var feed: FeedStore
-    @StateObject private var gyro = TitaniumGyroMotion()
-    @State private var step = 0
-    @State private var draftName = ""
-    @State private var pickedPhoto: PhotosPickerItem?
-    @State private var activeDeckCard = 0
-    @State private var shutterFlash = false
-    @State private var snappedDemo = false
-    @State private var passLightPreview = false
-    @State private var dragLift: CGFloat = 0
-    @State private var appeared = false
-    @FocusState private var nameFocused: Bool
+    @StateObject private var gyro = TitaniumGyro()
+
+    let initialAct: Int
     let onFinish: () -> Void
 
-    private var colleges: [Channel] {
-        ChannelCatalog.all.filter { $0.group == .college }
+    @State private var act: Int
+    @State private var draftName = ""
+    @State private var pickedPhoto: PhotosPickerItem?
+    @FocusState private var nameFocused: Bool
+
+    // Act 0 kinetic convergence
+    @State private var markConverged = false
+    @State private var titleVisible = false
+
+    // Act 2 animated miniature walkthrough beat (0: Feed->Task, 1: Timetable->Snap Board, 2: Liquid Tab Bar)
+    @State private var demoBeat = 0
+
+    // Act 3 3D gravity-drop spinning metallic pass physics
+    @State private var passDropped = false
+    @State private var passSpinY: Double = 220
+    @State private var passTiltX: Double = 32
+    @State private var passLightMetal = false
+    @State private var passDragY: CGFloat = 0
+
+    init(initialAct: Int, onFinish: @escaping () -> Void) {
+        self.initialAct = initialAct
+        self.onFinish = onFinish
+        _act = State(initialValue: initialAct)
     }
 
-    private var selectedCollege: Channel {
-        ChannelCatalog.channel(prefs.primaryCollege ?? "北邮信息与通信工程学院")
-    }
+    private var colleges: [Channel] { ChannelCatalog.all.filter { $0.group == .college } }
+    private var selectedCollege: Channel { ChannelCatalog.channel(prefs.primaryCollege ?? "北邮信息与通信工程学院") }
 
     var body: some View {
         ZStack {
-            VoyagerFluidOrbitalBackdrop(step: step)
+            LiquidSilkFluidCanvas(act: act)
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Minimal top bar: 4-stage indicator pills + quiet skip
+                // Minimal top bar: 4 ultra-thin progress ticks + quiet skip
                 HStack {
                     HStack(spacing: 6) {
-                        ForEach(0..<4, id: \.self) { idx in
+                        ForEach(0..<4, id: \.self) { i in
                             Capsule()
-                                .fill(idx == step ? Color.white : Color.white.opacity(0.24))
-                                .frame(width: idx == step ? 22 : 6.5, height: 4.5)
-                                .animation(.spring(response: 0.38, dampingFraction: 0.8), value: step)
+                                .fill(i <= act ? Color.white : Color.white.opacity(0.20))
+                                .frame(width: i == act ? 24 : 6, height: 3.5)
+                                .animation(.spring(response: 0.4, dampingFraction: 0.8), value: act)
                         }
                     }
                     Spacer()
                     Button("跳过") {
-                        commitDraftName()
+                        commitName()
                         haptic(.light)
                         onFinish()
                     }
                     .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.62))
+                    .foregroundStyle(.white.opacity(0.55))
                 }
-                .padding(.horizontal, 22)
+                .padding(.horizontal, 24)
                 .padding(.top, 14)
-
-                Spacer(minLength: 8)
-
-                Group {
-                    if step == 0 {
-                        stageZeroProfileSetup
-                            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)),
-                                                    removal: .opacity.combined(with: .offset(x: -28))))
-                    } else if step == 1 {
-                        stageOneTitaniumOrbit
-                            .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)),
-                                                    removal: .opacity.combined(with: .offset(x: -28))))
-                    } else if step == 2 {
-                        stageTwoTactileDeck
-                            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 28)),
-                                                    removal: .opacity.combined(with: .offset(x: -28))))
-                    } else {
-                        stageThreeCampusPass
-                            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 28)),
-                                                    removal: .opacity.combined(with: .move(edge: .top))))
-                    }
-                }
-                .animation(.spring(response: 0.52, dampingFraction: 0.86), value: step)
 
                 Spacer(minLength: 10)
 
-                bottomCTA
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, 20)
+                ZStack {
+                    if act == 0 {
+                        actZeroAwakening
+                            .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                    } else if act == 1 {
+                        actOneIdentity
+                            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 26)),
+                                                    removal: .opacity.combined(with: .offset(y: -26))))
+                    } else if act == 2 {
+                        actTwoLiveWalkthrough
+                            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 36)),
+                                                    removal: .opacity.combined(with: .offset(x: -36))))
+                    } else {
+                        actThreeMetallicPass
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.spring(response: 0.56, dampingFraction: 0.84), value: act)
+
+                Spacer(minLength: 10)
+
+                bottomBar
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 22)
             }
         }
         .preferredColorScheme(.dark)
         .onAppear {
             draftName = profile.nickname
+            act = initialAct
             gyro.start()
-            withAnimation(.spring(response: 0.72, dampingFraction: 0.82).delay(0.08)) {
-                appeared = true
-            }
-            haptic(.soft)
+            if act == 0 { playAwakening() }
+            if act == 3 { triggerPassDrop() }
         }
         .onDisappear { gyro.stop() }
+        .onChange(of: act) { _, next in
+            if next == 0 { playAwakening() }
+            if next == 2 { demoBeat = 0 }
+            if next == 3 { triggerPassDrop() }
+        }
         .onChange(of: pickedPhoto) { _, item in
             guard let item else { return }
             Task {
@@ -466,47 +507,116 @@ private struct ByraWelcomeExperience: View {
         }
     }
 
-    // MARK: Stage 0 · Register Local Avatar & Nickname (Personalized Before Entering Animation)
-    private var stageZeroProfileSetup: some View {
-        VStack(spacing: 22) {
-            VStack(spacing: 6) {
-                Text("WELCOME TO BYRA 2.6")
-                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                    .tracking(2.0)
-                    .foregroundStyle(.white.opacity(0.55))
-                Text("先定制你的专属形象")
-                    .font(.system(size: 27, weight: .bold))
-                    .foregroundStyle(.white)
-                Text("头像与昵称将用于定制你的专属迎新动画与通行证，并同步至服务台展示（绝不采集教务账号、学号或笔记）。")
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(.white.opacity(0.62))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 28)
+    // MARK: Act 0 · Liquid Particle Convergence & Byra Awakening (Zero Clutter)
+    private var actZeroAwakening: some View {
+        VStack(spacing: 32) {
+            ZStack {
+                // Expanding concentric precision pulse rings
+                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { ctx in
+                    let t = ctx.date.timeIntervalSinceReferenceDate
+                    Canvas { c, size in
+                        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                        for i in 0..<3 {
+                            let p = (t * 0.42 + Double(i) * 0.33).truncatingRemainder(dividingBy: 1.0)
+                            let r = 48.0 + p * 105.0
+                            let alpha = (1.0 - p) * 0.24
+                            c.stroke(
+                                Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
+                                with: .color(.white.opacity(alpha)),
+                                lineWidth: 1.0
+                            )
+                        }
+                        // Orbiting silver dust motes spiraling in on convergence
+                        for k in 0..<12 {
+                            let baseAngle = Double(k) * (.pi * 2 / 12) + t * 0.55
+                            let orbitR = markConverged ? (76.0 + sin(t * 1.4 + Double(k)) * 8.0) : 145.0
+                            let pt = CGPoint(x: center.x + cos(baseAngle) * orbitR, y: center.y + sin(baseAngle) * orbitR)
+                            let sz = k % 3 == 0 ? 3.2 : 2.0
+                            c.fill(Path(ellipseIn: CGRect(x: pt.x - sz / 2, y: pt.y - sz / 2, width: sz, height: sz)),
+                                   with: .color(.white.opacity(markConverged ? 0.55 : 0.15)))
+                        }
+                    }
+                    .frame(width: 280, height: 280)
+                }
+
+                // 3D Sculpted Brushed Titanium Emblem
+                ByraVectorMark()
+                    .frame(width: 108, height: 108)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(colors: [.white.opacity(0.55), .clear, .white.opacity(0.22)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                lineWidth: 1.1
+                            )
+                    }
+                    .shadow(color: .white.opacity(0.14), radius: 24)
+                    .shadow(color: .black.opacity(0.7), radius: 26, y: 14)
+                    .rotation3DEffect(.degrees(markConverged ? gyro.roll * 16 : -55), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                    .rotation3DEffect(.degrees(markConverged ? -gyro.pitch * 14 : 24), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
+                    .scaleEffect(markConverged ? 1.0 : 0.45)
+                    .opacity(markConverged ? 1.0 : 0.0)
             }
 
-            // Interactive Avatar Picker Medallion
+            VStack(spacing: 10) {
+                Text("Byra")
+                    .font(.system(size: 46, weight: .bold))
+                    .tracking(-1.0)
+                    .foregroundStyle(.white)
+                Text("北邮 · 一处即达")
+                    .font(.system(size: 16, weight: .medium))
+                    .tracking(2.0)
+                    .foregroundStyle(.white.opacity(0.54))
+            }
+            .offset(y: titleVisible ? 0 : 18)
+            .opacity(titleVisible ? 1 : 0)
+        }
+    }
+
+    private func playAwakening() {
+        markConverged = false
+        titleVisible = false
+        withAnimation(.spring(response: 0.9, dampingFraction: 0.72).delay(0.12)) {
+            markConverged = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
+        withAnimation(.spring(response: 0.75, dampingFraction: 0.85).delay(0.45)) {
+            titleVisible = true
+        }
+    }
+
+    // MARK: Act 1 · Ultra-Minimal Avatar & Nickname (Zero Explanatory Fluff)
+    private var actOneIdentity: some View {
+        VStack(spacing: 32) {
+            Text("你的名字")
+                .font(.system(size: 30, weight: .bold))
+                .foregroundStyle(.white)
+
             PhotosPicker(selection: $pickedPhoto, matching: .images) {
-                ZStack(alignment: .bottomTrailing) {
-                    ZStack {
+                ZStack {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { ctx in
                         Circle()
-                            .strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 0.9, dash: [3, 5]))
-                            .frame(width: 122, height: 122)
-                        ProfileAvatarBadge(size: 102, onDark: true)
-                            .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+                            .strokeBorder(.white.opacity(0.24), style: StrokeStyle(lineWidth: 1, dash: [4, 6]))
+                            .frame(width: 132, height: 132)
+                            .rotationEffect(.degrees(ctx.date.timeIntervalSinceReferenceDate * 10))
                     }
-                    Image(systemName: "photo.badge.plus")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color(white: 0.08))
-                        .frame(width: 32, height: 32)
-                        .background(.white, in: Circle())
-                        .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
-                        .offset(x: -4, y: -4)
+                    ProfileAvatarBadge(size: 112, onDark: true)
+                        .shadow(color: .black.opacity(0.55), radius: 22, y: 10)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(Color(white: 0.08))
+                                .frame(width: 30, height: 30)
+                                .background(.white, in: Circle())
+                                .offset(x: 2, y: 2)
+                        }
                 }
             }
             .buttonStyle(.plain)
 
-            // Quick Monochrome Preset Emblems (Zero-Friction Option)
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 ForEach(UserProfileStore.presetSymbols, id: \.self) { sym in
                     let active = profile.avatarImage == nil && profile.presetSymbol == sym
                     Button {
@@ -515,471 +625,222 @@ private struct ByraWelcomeExperience: View {
                         profile.presetSymbol = sym
                     } label: {
                         Image(systemName: sym)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(active ? Color(white: 0.08) : .white.opacity(0.76))
-                            .frame(width: 36, height: 36)
-                            .background(active ? Color.white : Color.white.opacity(0.09), in: Circle())
-                            .overlay { Circle().strokeBorder(.white.opacity(active ? 0 : 0.16), lineWidth: 0.7) }
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(active ? Color(white: 0.08) : .white.opacity(0.72))
+                            .frame(width: 38, height: 38)
+                            .background(active ? Color.white : Color.white.opacity(0.08), in: Circle())
                     }
                     .buttonStyle(.plain)
                 }
             }
 
-            // Sleek Nickname Capsule Input
-            VStack(spacing: 8) {
-                HStack(spacing: 10) {
-                    Image(systemName: "person.text.rectangle")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white.opacity(0.55))
-                    TextField("输入你的昵称（如：小邮子 / Alex）", text: $draftName)
-                        .focused($nameFocused)
-                        .foregroundStyle(.white)
-                        .submitLabel(.done)
-                        .onSubmit {
-                            commitDraftName()
-                            step = 1
-                        }
-                    if !draftName.isEmpty {
-                        Button { draftName = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.white.opacity(0.42))
-                        }.buttonStyle(.plain)
+            VStack(spacing: 10) {
+                TextField("输入昵称", text: $draftName)
+                    .focused($nameFocused)
+                    .font(.system(size: 24, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white)
+                    .submitLabel(.done)
+                    .onSubmit {
+                        commitName()
+                        act = 2
                     }
-                }
-                .padding(.horizontal, 16).padding(.vertical, 14)
-                .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(.white.opacity(nameFocused ? 0.36 : 0.16), lineWidth: 0.9)
-                }
-                .padding(.horizontal, 24)
+                Rectangle()
+                    .fill(.white.opacity(nameFocused ? 0.55 : 0.18))
+                    .frame(width: 210, height: 1)
+                    .animation(.easeOut(duration: 0.2), value: nameFocused)
             }
+            .padding(.top, 4)
         }
         .contentShape(Rectangle())
         .onTapGesture { nameFocused = false }
     }
 
-    // MARK: Stage 1 · Personalized Voyager Orbit + Gyroscope Machined Titanium Plaque
-    private var stageOneTitaniumOrbit: some View {
-        VStack(spacing: 24) {
-            ZStack {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { ctx in
-                    let angle = ctx.date.timeIntervalSinceReferenceDate * 7
-                    ZStack {
-                        Circle()
-                            .strokeBorder(.white.opacity(0.14), style: StrokeStyle(lineWidth: 0.8, dash: [3, 6]))
-                            .frame(width: 288, height: 288)
-                            .rotationEffect(.degrees(angle))
-                        Circle()
-                            .strokeBorder(.white.opacity(0.08), lineWidth: 0.7)
-                            .frame(width: 238, height: 238)
-                    }
-                }
+    // MARK: Act 2 · Real Animated Miniature Interactive Walkthrough (Website-Caliber Kinetic Demo)
+    private var actTwoLiveWalkthrough: some View {
+        VStack(spacing: 22) {
+            Text(demoBeat == 0 ? "全校动态 · 一点加待办" : demoBeat == 1 ? "点课表 · 拍板书入册" : "五栏液态 · 丝滑直达")
+                .font(.system(size: 25, weight: .bold))
+                .foregroundStyle(.white)
+                .contentTransition(.numericText())
+                .animation(.snappy, value: demoBeat)
 
-                ZStack {
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(white: 0.24), Color(white: 0.13), Color(white: 0.08)],
-                                startPoint: UnitPoint(x: 0.1 + gyro.roll * 0.4, y: 0.0),
-                                endPoint: UnitPoint(x: 0.9 - gyro.roll * 0.4, y: 1.0)
-                            )
-                        )
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [.clear, .white.opacity(0.26), .clear],
-                                startPoint: UnitPoint(x: -0.2 + gyro.roll * 0.9, y: -0.1 + gyro.pitch * 0.5),
-                                endPoint: UnitPoint(x: 0.85 + gyro.roll * 0.9, y: 0.95 + gyro.pitch * 0.5)
-                            )
-                        )
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [.white.opacity(0.45), .white.opacity(0.08), .white.opacity(0.24)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1.1
-                        )
-
-                    VStack(spacing: 12) {
-                        ZStack(alignment: .bottomTrailing) {
-                            ProfileAvatarBadge(size: 74, onDark: true)
-                                .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
-                            ByraVectorMark()
-                                .frame(width: 26, height: 26)
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(.white.opacity(0.35), lineWidth: 0.8)
-                                }
-                                .offset(x: 5, y: 4)
-                        }
-                        VStack(spacing: 4) {
-                            Text("HELLO, \(profile.displayName)")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                            Text("BYRA  ·  2.6")
-                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                .tracking(2.0)
-                                .foregroundStyle(.white.opacity(0.56))
-                        }
-                        .padding(.horizontal, 12)
-                    }
-                }
-                .frame(width: 214, height: 226)
-                .shadow(color: .black.opacity(0.55), radius: 28, y: 16)
-                .rotation3DEffect(.degrees(gyro.roll * 18), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-                .rotation3DEffect(.degrees(-gyro.pitch * 14), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
-            }
-
-            VStack(spacing: 9) {
-                Text("欢迎回到邮苑，\(profile.displayName)")
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20)
-                Text("轻轻倾斜手机，感受你的专属钛金名牌微光。\n全校 33 频道、直连教务与课程笔记，已为你准备就绪。")
-                    .font(.system(size: 14))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(4)
-                    .padding(.horizontal, 26)
-            }
-        }
-    }
-
-    // MARK: Stage 2 · Tactile Wallet Card Stack + Interactive "Snap the Board" Surprise
-    private var stageTwoTactileDeck: some View {
-        VStack(spacing: 18) {
-            VStack(spacing: 6) {
-                Text("FOR \(profile.displayName.uppercased()) · 点按翻牌")
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .tracking(1.5)
-                    .foregroundStyle(.white.opacity(0.54))
-                Text("三件事，一滑即达")
-                    .font(.system(size: 25, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-
-            VStack(spacing: 10) {
-                deckCard(
-                    index: 0,
-                    eyebrow: "BEIJING FAST NODE",
-                    title: "北京节点 · 全校 33 频道毫秒直达",
-                    subtitle: "默认直连北京高速聚合节点，融合 10 个官方栏目与全校学院公众号，零闪烁更新。",
-                    icon: "antenna.radiowaves.left.and.right"
-                ) {
-                    HStack(spacing: 8) {
-                        miniPill("1,187 篇在线")
-                        miniPill("20 学院全覆盖")
-                        miniPill("零闪烁")
-                    }
-                }
-
-                deckCard(
-                    index: 1,
-                    eyebrow: "DIRECT AES-128 TLS",
-                    title: "直连北邮教务 · 课表考试成绩",
-                    subtitle: "密码本地 AES-128 加密存钥匙串直连学校，五天课表带精确节次时间。",
-                    icon: "calendar.badge.clock"
-                ) {
-                    HStack(spacing: 8) {
-                        miniPill("08:00 教三 305")
-                        miniPill("考试 .ics")
-                        miniPill("加权 GPA")
-                    }
-                }
-
-                deckCard(
-                    index: 2,
-                    eyebrow: "INTERACTIVE SURPRISE · 试玩一下",
-                    title: "点课表拍板书 · 同步 iPhone 相册",
-                    subtitle: "按上课日期自动归档课堂笔记与作业相册，点下方快门试试手感：",
-                    icon: "camera.aperture"
-                ) {
-                    HStack(spacing: 12) {
-                        Button { triggerDemoShutter() } label: {
-                            HStack(spacing: 7) {
-                                Image(systemName: snappedDemo ? "checkmark.circle.fill" : "camera.shutter.button.fill")
-                                    .font(.system(size: 14, weight: .semibold))
-                                Text(snappedDemo ? "已归档至「课堂笔记」" : "试拍一张板书")
-                                    .font(.system(size: 13, weight: .semibold))
-                            }
-                            .foregroundStyle(Color(white: 0.08))
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(.white, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-
-                        if snappedDemo {
-                            Text("12.26 · 已同步 ✓")
-                                .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                                .foregroundStyle(.white.opacity(0.84))
-                                .transition(.scale.combined(with: .opacity))
-                        }
-                    }
+            // Sleek miniature iPhone glass frame playing live kinetic choreography
+            MiniaturePhoneStage(beat: demoBeat) {
+                haptic(.light)
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.84)) {
+                    demoBeat = (demoBeat + 1) % 3
                 }
             }
-            .padding(.horizontal, 20)
-            .overlay {
-                if shutterFlash {
-                    RoundedRectangle(cornerRadius: 24)
-                        .fill(.white.opacity(0.65))
-                        .padding(.horizontal, 20)
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-                }
-            }
-        }
-    }
+            .frame(width: 266, height: 408)
 
-    private func deckCard<Extra: View>(
-        index: Int,
-        eyebrow: String,
-        title: String,
-        subtitle: String,
-        icon: String,
-        @ViewBuilder extra: () -> Extra
-    ) -> some View {
-        let expanded = activeDeckCard == index
-        return VStack(alignment: .leading, spacing: expanded ? 11 : 6) {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 34, height: 34)
-                    .background(.white.opacity(expanded ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(eyebrow)
-                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                        .tracking(1.1)
-                        .foregroundStyle(.white.opacity(0.5))
-                    Text(title)
-                        .font(.system(size: 15.5, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-                Spacer()
-                Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.45))
-            }
-            if expanded {
-                Text(subtitle)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.68))
-                    .lineSpacing(3)
-                extra()
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(expanded ? Color.white.opacity(0.11) : Color.white.opacity(0.05))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(.white.opacity(expanded ? 0.24 : 0.10), lineWidth: 0.9)
-                }
-        )
-        .contentShape(Rectangle())
-        .onTapGesture {
-            haptic(.light)
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { activeDeckCard = index }
-        }
-    }
-
-    private func miniPill(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 11, weight: .medium, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.84))
-            .padding(.horizontal, 9).padding(.vertical, 4)
-            .background(.white.opacity(0.11), in: Capsule())
-    }
-
-    private func triggerDemoShutter() {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        withAnimation(.easeOut(duration: 0.08)) { shutterFlash = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-            withAnimation(.easeOut(duration: 0.25)) { shutterFlash = false }
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.78)) { snappedDemo = true }
-        }
-    }
-
-    // MARK: Stage 3 · Personalized BUPT × Byra Machined Titanium Pass
-    private var stageThreeCampusPass: some View {
-        VStack(spacing: 18) {
-            VStack(spacing: 6) {
-                Text("PERSONALIZED CAMPUS PASS")
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .tracking(1.6)
-                    .foregroundStyle(.white.opacity(0.56))
-                Text("签发你的北邮通行证")
-                    .font(.system(size: 25, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-
-            let cardInk: Color = passLightPreview ? Color(white: 0.08) : .white
-            let cardSub: Color = passLightPreview ? Color(white: 0.38) : .white.opacity(0.62)
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 11) {
-                    ProfileAvatarBadge(size: 44, onDark: !passLightPreview)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(profile.displayName)
-                            .font(.system(size: 16.5, weight: .bold))
-                            .foregroundStyle(cardInk)
-                        Text("BUPT × BYRA · 专属通行证")
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(cardSub)
-                    }
-                    Spacer()
+            // Crisp 3-pill beat switcher
+            HStack(spacing: 8) {
+                ForEach(["全校动态", "课表笔记", "液态导航"].indices, id: \.self) { i in
+                    let titles = ["全校动态", "课表笔记", "液态导航"]
+                    let active = demoBeat == i
                     Button {
                         haptic(.light)
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { passLightPreview.toggle() }
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { demoBeat = i }
                     } label: {
-                        Text(passLightPreview ? "冷钛浅色" : "烟熏钛深色")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(passLightPreview ? .white : Color(white: 0.08))
-                            .padding(.horizontal, 9).padding(.vertical, 4)
-                            .background(passLightPreview ? Color(white: 0.12) : Color.white, in: Capsule())
+                        Text(titles[i])
+                            .font(.system(size: 12.5, weight: active ? .bold : .medium))
+                            .foregroundStyle(active ? Color(white: 0.08) : .white.opacity(0.68))
+                            .padding(.horizontal, 13).padding(.vertical, 7)
+                            .background(active ? Color.white : Color.white.opacity(0.09), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
-
-                cardInk.opacity(0.14).frame(height: 0.6)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("MY COLLEGE · 我的学院")
-                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(cardSub)
-                    HStack(spacing: 8) {
-                        Image(systemName: selectedCollege.icon)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(cardInk)
-                        Text(selectedCollege.accountName)
-                            .font(.system(size: 19, weight: .bold))
-                            .foregroundStyle(cardInk)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                }
-
-                HStack {
-                    Label("北京极速节点", systemImage: "bolt.fill")
-                    Spacer()
-                    Label("零隐私统计", systemImage: "lock.shield")
-                }
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(cardSub)
             }
-            .padding(20)
-            .background(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .fill(
-                        passLightPreview
-                        ? LinearGradient(colors: [Color(white: 0.96), Color(white: 0.88)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        : LinearGradient(colors: [Color(white: 0.22), Color(white: 0.11)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 26, style: .continuous)
-                            .strokeBorder(cardInk.opacity(0.22), lineWidth: 1)
-                    }
-                    .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
+        }
+    }
+
+    // MARK: Act 3 · 3D Gravity-Drop & Spinning Brushed Metallic Titanium Pass Card
+    private var actThreeMetallicPass: some View {
+        VStack(spacing: 22) {
+            Text("你的校园通行证")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(.white)
+
+            // 3D Dropping + Spinning Machined Titanium Card
+            MachinedMetallicPassCard(
+                college: selectedCollege,
+                lightMetal: passLightMetal,
+                gyroRoll: gyro.roll,
+                gyroPitch: gyro.pitch
             )
-            .padding(.horizontal, 20)
-            .rotation3DEffect(.degrees(gyro.roll * 12), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-            .offset(y: dragLift)
+            .frame(height: 226)
+            .padding(.horizontal, 22)
+            .offset(y: passDropped ? passDragY : -480)
+            .rotation3DEffect(.degrees(passSpinY + gyro.roll * 20), axis: (x: 0.08, y: 1, z: 0.04), perspective: 0.52)
+            .rotation3DEffect(.degrees(passTiltX - gyro.pitch * 15), axis: (x: 1, y: 0, z: 0), perspective: 0.52)
+            .scaleEffect(passDropped ? 1.0 : 0.78)
+            .opacity(passDropped ? 1.0 : 0.0)
+            .onTapGesture {
+                // Tap card to 3D spin-flip between Smoked Black Titanium & Brushed Silver Titanium!
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                withAnimation(.spring(response: 0.75, dampingFraction: 0.72)) {
+                    passSpinY += 360
+                    passLightMetal.toggle()
+                }
+            }
             .gesture(
                 DragGesture()
                     .onChanged { value in
-                        if value.translation.height < 0 { dragLift = max(-110, value.translation.height * 0.6) }
+                        if value.translation.height < 0 {
+                            passDragY = max(-140, value.translation.height * 0.65)
+                        }
                     }
                     .onEnded { value in
-                        if value.translation.height < -65 {
+                        if value.translation.height < -70 {
                             UINotificationFeedbackGenerator().notificationOccurred(.success)
-                            onFinish()
+                            withAnimation(.easeIn(duration: 0.25)) {
+                                passDragY = -520
+                                passSpinY += 90
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { onFinish() }
                         } else {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) { dragLift = 0 }
+                            withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) { passDragY = 0 }
                         }
                     }
             )
 
+            // Single-row college selector — each tap spins the 3D metallic card and engraves the college
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(colleges) { col in
-                        let isSelected = selectedCollege.id == col.id
+                        let active = selectedCollege.id == col.id
                         Button {
-                            haptic(.light)
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             prefs.setPrimaryCollege(col)
+                            withAnimation(.spring(response: 0.65, dampingFraction: 0.72)) {
+                                passSpinY += 360
+                            }
                         } label: {
                             Text(col.shortName)
-                                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                                .foregroundStyle(isSelected ? Color(white: 0.08) : .white.opacity(0.78))
+                                .font(.system(size: 13, weight: active ? .bold : .medium))
+                                .foregroundStyle(active ? Color(white: 0.08) : .white.opacity(0.75))
                                 .padding(.horizontal, 13).padding(.vertical, 8)
-                                .background(isSelected ? Color.white : Color.white.opacity(0.09), in: Capsule())
-                                .overlay { Capsule().strokeBorder(.white.opacity(isSelected ? 0 : 0.14), lineWidth: 0.7) }
+                                .background(active ? Color.white : Color.white.opacity(0.09), in: Capsule())
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 22)
             }
 
-            Text("向上轻推通行证，或点击下方按钮立即进入")
+            Text("轻点翻转材质 · 上滑通行证进入")
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.48))
+                .foregroundStyle(.white.opacity(0.42))
         }
     }
 
-    private var bottomCTA: some View {
+    private func triggerPassDrop() {
+        passDropped = false
+        passDragY = 0
+        passSpinY = 230
+        passTiltX = 34
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+            withAnimation(.spring(response: 0.92, dampingFraction: 0.66)) {
+                passDropped = true
+                passSpinY = 0
+                passTiltX = 0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) {
+                UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.56) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+        }
+    }
+
+    private var bottomBar: some View {
         HStack(spacing: 12) {
-            if step > 0 {
+            if act > 0 {
                 Button {
                     haptic(.light)
-                    step -= 1
+                    act -= 1
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 50, height: 52)
-                        .background(.white.opacity(0.11), in: Circle())
-                        .overlay { Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.8) }
+                        .background(.white.opacity(0.10), in: Circle())
                 }
                 .buttonStyle(.plain)
             }
 
             Button {
-                if step == 0 {
+                if act == 1 {
                     nameFocused = false
-                    commitDraftName()
+                    commitName()
+                }
+                if act < 3 {
                     haptic(.medium)
-                    step = 1
-                } else if step < 3 {
-                    haptic(.medium)
-                    step += 1
+                    act += 1
                 } else {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    onFinish()
+                    withAnimation(.easeIn(duration: 0.25)) {
+                        passDragY = -520
+                        passSpinY += 90
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { onFinish() }
                 }
             } label: {
-                HStack(spacing: 8) {
-                    Text(step == 0 ? "生成专属迎新体验" : step == 1 ? "探索核心能力" : step == 2 ? "签发我的通行证" : "开启今日邮苑")
-                        .font(.system(size: 16, weight: .bold))
-                    Image(systemName: step < 3 ? "arrow.right" : "sparkles")
-                        .font(.system(size: 14, weight: .bold))
-                }
-                .foregroundStyle(Color(white: 0.06))
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .background(.white, in: Capsule())
-                .shadow(color: .white.opacity(0.18), radius: 18, y: 6)
+                Text(act == 0 ? "开始" : act < 3 ? "继续" : "进入 Byra")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Color(white: 0.06))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .background(.white, in: Capsule())
+                    .shadow(color: .white.opacity(0.16), radius: 16, y: 6)
             }
             .buttonStyle(.plain)
         }
     }
 
-    private func commitDraftName() {
+    private func commitName() {
         profile.nickname = String(draftName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
     }
 
@@ -988,9 +849,424 @@ private struct ByraWelcomeExperience: View {
     }
 }
 
-/// Live flowing Voyager silk caustics backdrop rendered natively in SwiftUI Canvas.
-private struct VoyagerFluidOrbitalBackdrop: View {
-    let step: Int
+// MARK: - Act 2 Live Animated Miniature Phone Cinema
+
+private struct MiniaturePhoneStage: View {
+    let beat: Int
+    let onTapAdvance: () -> Void
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { ctx in
+            let cycle = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 4.2) / 4.2
+            ZStack {
+                // Machined phone chassis
+                RoundedRectangle(cornerRadius: 34, style: .continuous)
+                    .fill(Color(white: 0.07))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 34, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.08), .white.opacity(0.22)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                lineWidth: 1.2
+                            )
+                    }
+                    .shadow(color: .black.opacity(0.6), radius: 26, y: 14)
+
+                VStack(spacing: 0) {
+                    // Dynamic island pill
+                    Capsule()
+                        .fill(.black)
+                        .frame(width: 68, height: 18)
+                        .padding(.top, 10)
+                        .padding(.bottom, 10)
+
+                    // Live animated screen content
+                    ZStack {
+                        if beat == 0 {
+                            miniFeedAnimation(p: cycle)
+                        } else if beat == 1 {
+                            miniTimetableToCameraAnimation(p: cycle)
+                        } else {
+                            miniLiquidTabAnimation(p: cycle)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .padding(.horizontal, 12)
+
+                    // Miniature floating liquid glass tab bar
+                    miniTabBar(activeIndex: beat == 0 ? 0 : beat == 1 ? (cycle > 0.45 ? 3 : 2) : Int(cycle * 5) % 5)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTapAdvance)
+        }
+    }
+
+    private func miniFeedAnimation(p: Double) -> some View {
+        let tapped = p > 0.52 && p < 0.88
+        let scrollOffset = CGFloat(sin(p * .pi) * -22)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("今日邮苑").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                Spacer()
+                Text("33 频道").font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
+            }
+            .padding(.top, 2)
+
+            ZStack(alignment: .top) {
+                VStack(spacing: 8) {
+                    miniNoticeRow(tag: "信通院", title: "前沿通信学术论坛报名", accent: true, added: tapped)
+                    miniNoticeRow(tag: "教务部", title: "期末考试安排与考场查询", accent: false, added: false)
+                    miniNoticeRow(tag: "未来学院", title: "创新实践学分认定通知", accent: false, added: false)
+                    miniNoticeRow(tag: "计算机院", title: "实验室开放日暨招新宣讲", accent: false, added: false)
+                }
+                .offset(y: scrollOffset)
+
+                // Animated touch cursor tapping "+ 待办"
+                if p > 0.32 && p < 0.72 {
+                    Circle()
+                        .fill(.white.opacity(0.28))
+                        .overlay { Circle().strokeBorder(.white.opacity(0.85), lineWidth: 1.2) }
+                        .frame(width: tapped ? 26 : 18, height: tapped ? 26 : 18)
+                        .offset(x: 82, y: 12 + scrollOffset)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .clipped()
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 10)
+                    Color.black
+                }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func miniNoticeRow(tag: String, title: String, accent: Bool, added: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(tag)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(accent ? Color(white: 0.08) : .white.opacity(0.75))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(accent ? Color.white : Color.white.opacity(0.12), in: Capsule())
+                Spacer()
+                Text(added ? "已加待办 ✓" : "+ 待办")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(added ? Color(red: 0.44, green: 0.86, blue: 0.65) : .white.opacity(0.55))
+            }
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.92))
+                .lineLimit(1)
+        }
+        .padding(10)
+        .background(.white.opacity(accent ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(.white.opacity(added ? 0.45 : 0.10), lineWidth: 0.8)
+        }
+    }
+
+    private func miniTimetableToCameraAnimation(p: Double) -> some View {
+        let inCamera = p > 0.38 && p < 0.72
+        let flash = p > 0.56 && p < 0.63
+        let inAlbum = p >= 0.72
+        return ZStack {
+            // Timetable base
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Text("WEEK 17").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
+                    Spacer()
+                    Text("五天课表").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
+                }
+                HStack(spacing: 5) {
+                    VStack(spacing: 18) {
+                        ForEach(["08:00", "09:50", "13:00", "15:00"], id: \.self) { t in
+                            Text(t).font(.system(size: 8.5, design: .monospaced)).foregroundStyle(.white.opacity(0.4))
+                        }
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 5), spacing: 5) {
+                        ForEach(0..<15, id: \.self) { idx in
+                            let highlight = idx == 2
+                            let filled = [0, 2, 4, 6, 8, 11, 13].contains(idx)
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(highlight ? Color.white : filled ? Color.white.opacity(0.14) : Color.white.opacity(0.03))
+                                .frame(height: 44)
+                                .overlay {
+                                    if highlight {
+                                        Text("通信\n305").font(.system(size: 8.5, weight: .bold)).foregroundStyle(Color(white: 0.08)).multilineTextAlignment(.center)
+                                    }
+                                }
+                                .scaleEffect(highlight && p > 0.22 && p < 0.38 ? 0.92 : 1.0)
+                        }
+                    }
+                }
+            }
+            .opacity(inCamera || inAlbum ? 0.12 : 1.0)
+
+            // Camera shutter overlay
+            if inCamera {
+                VStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color(white: 0.14))
+                            .frame(height: 164)
+                            .overlay {
+                                // Chalkboard waveform sketch
+                                Canvas { c, sz in
+                                    var wave = Path()
+                                    wave.move(to: CGPoint(x: 18, y: sz.height * 0.55))
+                                    for x in stride(from: 18.0, to: sz.width - 18.0, by: 4) {
+                                        let y = sz.height * 0.55 + sin(x * 0.09) * 26
+                                        wave.addLine(to: CGPoint(x: x, y: y))
+                                    }
+                                    c.stroke(wave, with: .color(.white.opacity(0.75)), lineWidth: 1.6)
+                                }
+                            }
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .strokeBorder(Color(red: 1.0, green: 0.85, blue: 0.35), lineWidth: 1.2)
+                                    .frame(width: 48, height: 48)
+                            }
+                    }
+                    Circle()
+                        .fill(.white)
+                        .frame(width: 44, height: 44)
+                        .overlay { Circle().strokeBorder(Color(white: 0.08), lineWidth: 3).padding(3) }
+                        .scaleEffect(flash ? 0.86 : 1.0)
+                }
+                .padding(10)
+                .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+
+            if flash {
+                RoundedRectangle(cornerRadius: 20).fill(.white.opacity(0.85))
+            }
+
+            // Landed into dated notebook album
+            if inAlbum {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("通信原理 · 课堂笔记").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                        Spacer()
+                        Text("12.26").font(.system(size: 10, design: .monospaced)).foregroundStyle(.white.opacity(0.6))
+                    }
+                    HStack(spacing: 8) {
+                        ForEach(0..<3, id: \.self) { idx in
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color(white: idx == 0 ? 0.24 : 0.14))
+                                .frame(height: 68)
+                                .overlay {
+                                    Image(systemName: idx == 0 ? "waveform" : "doc.text.image")
+                                        .foregroundStyle(.white.opacity(idx == 0 ? 0.92 : 0.45))
+                                }
+                                .overlay {
+                                    if idx == 0 {
+                                        RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.55), lineWidth: 1)
+                                    }
+                                }
+                        }
+                    }
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(red: 0.44, green: 0.86, blue: 0.65))
+                        Text("已同步至系统相册").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.82))
+                    }
+                }
+                .padding(13)
+                .background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.18), lineWidth: 0.8) }
+            }
+        }
+    }
+
+    private func miniLiquidTabAnimation(p: Double) -> some View {
+        let idx = Int(p * 5) % 5
+        let titles = ["今日邮苑", "33 频道", "五天课表", "课程笔记", "待办清单"]
+        let icons = ["square.grid.2x2", "globe", "calendar", "book.pages", "checkmark.square"]
+        return VStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(white: 0.18), Color(white: 0.10)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.16), lineWidth: 0.8) }
+                VStack(spacing: 12) {
+                    Image(systemName: icons[idx])
+                        .font(.system(size: 32, weight: .medium))
+                        .foregroundStyle(.white)
+                    Text(titles[idx])
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+            }
+            .frame(height: 220)
+            .id(idx)
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            .animation(.spring(response: 0.38, dampingFraction: 0.84), value: idx)
+        }
+    }
+
+    private func miniTabBar(activeIndex: Int) -> some View {
+        let icons = ["square.grid.2x2", "globe", "calendar", "book.pages", "checkmark.square"]
+        return GeometryReader { geo in
+            let w = (geo.size.width - 8) / 5
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.08))
+                    .overlay { Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.6) }
+                Capsule()
+                    .fill(.white)
+                    .frame(width: w, height: 32)
+                    .offset(x: 4 + w * CGFloat(activeIndex))
+                    .animation(.spring(response: 0.42, dampingFraction: 0.72), value: activeIndex)
+                HStack(spacing: 0) {
+                    ForEach(0..<5, id: \.self) { i in
+                        Image(systemName: icons[i])
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(i == activeIndex ? Color(white: 0.08) : .white.opacity(0.58))
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.horizontal, 4)
+            }
+        }
+        .frame(height: 40)
+    }
+}
+
+// MARK: - Act 3 Brushed Machined Titanium Metallic Pass Card
+
+private struct MachinedMetallicPassCard: View {
+    @EnvironmentObject private var profile: UserProfileStore
+    let college: Channel
+    let lightMetal: Bool
+    let gyroRoll: Double
+    let gyroPitch: Double
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            let drift = sin(t * 0.95) * 0.28
+            let hoverY = sin(t * 1.15) * 5.0
+            let hoverX = cos(t * 0.85) * 3.5
+            let sheenX = 0.5 + gyroRoll * 0.85 + drift
+            let ink: Color = lightMetal ? Color(white: 0.08) : Color(white: 0.96)
+            let sub: Color = lightMetal ? Color(white: 0.36) : Color.white.opacity(0.54)
+
+            ZStack {
+                // Machined 3D metallic edge thickness under-slab
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(lightMetal ? Color(white: 0.62) : Color(white: 0.04))
+                    .offset(y: 4)
+
+                // Base brushed machined titanium body
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(
+                        lightMetal
+                        ? LinearGradient(colors: [Color(white: 0.96), Color(white: 0.82), Color(white: 0.91), Color(white: 0.76)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+                        : LinearGradient(colors: [Color(white: 0.28), Color(white: 0.12), Color(white: 0.22), Color(white: 0.07)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+
+                // Fine anisotropic brushed titanium micro-grain lines + radial metallic lathe sheen
+                Canvas { c, size in
+                    let step: CGFloat = 2.4
+                    for y in stride(from: 0.0, to: size.height, by: step) {
+                        let op = (Int(y) % 5 == 0) ? 0.065 : 0.028
+                        c.stroke(
+                            Path { p in p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: size.width, y: y)) },
+                            with: .color(lightMetal ? .black.opacity(op) : .white.opacity(op)),
+                            lineWidth: 0.55
+                        )
+                    }
+                    let center = CGPoint(x: size.width * sheenX, y: size.height * (0.38 + gyroPitch * 0.4))
+                    let r = size.width * 0.68
+                    c.fill(
+                        Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
+                        with: .radialGradient(
+                            Gradient(colors: [.white.opacity(lightMetal ? 0.65 : 0.30), .clear]),
+                            center: center, startRadius: 4, endRadius: r
+                        )
+                    )
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+
+                // Moving diagonal metallic specular light blade
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [.clear, .white.opacity(lightMetal ? 0.62 : 0.34), .clear],
+                            startPoint: UnitPoint(x: sheenX - 0.50, y: 0),
+                            endPoint: UnitPoint(x: sheenX + 0.30, y: 1)
+                        )
+                    )
+
+                // CNC double-bevel rim glint
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(lightMetal ? 0.95 : 0.62), ink.opacity(0.14), .white.opacity(lightMetal ? 0.70 : 0.30)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.4
+                    )
+
+                // Clean Minimal Engraved Content (Zero Fluff)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 12) {
+                        ProfileAvatarBadge(size: 48, onDark: !lightMetal)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(profile.displayName)
+                                .font(.system(size: 19, weight: .bold))
+                                .foregroundStyle(ink)
+                            Text("BUPT · PASS")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .tracking(1.6)
+                                .foregroundStyle(sub)
+                        }
+                        Spacer()
+                        ByraVectorMark()
+                            .frame(width: 36, height: 36)
+                            .overlay { RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(ink.opacity(0.22), lineWidth: 0.7) }
+                    }
+
+                    Spacer()
+
+                    HStack(alignment: .bottom) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(college.accountName)
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundStyle(ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            Text("NO. BUPT-26  ·  TITANIUM")
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .tracking(1.7)
+                                .foregroundStyle(sub)
+                        }
+                        Spacer()
+                        Image(systemName: college.icon)
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(ink.opacity(0.78))
+                    }
+                }
+                .padding(22)
+            }
+            .rotation3DEffect(.degrees(hoverY), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+            .rotation3DEffect(.degrees(hoverX), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
+            .shadow(color: .black.opacity(0.62), radius: 30, y: 18)
+        }
+    }
+}
+
+// MARK: - Living Silk Backdrop & Exact Byra Vector Emblem
+
+private struct LiquidSilkFluidCanvas: View {
+    let act: Int
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
@@ -998,42 +1274,37 @@ private struct VoyagerFluidOrbitalBackdrop: View {
             Canvas { ctx, size in
                 let rect = CGRect(origin: .zero, size: size)
                 ctx.fill(Path(rect), with: .linearGradient(
-                    Gradient(colors: [Color(red: 0.03, green: 0.04, blue: 0.06), Color(red: 0.06, green: 0.08, blue: 0.13), Color(red: 0.02, green: 0.03, blue: 0.05)]),
+                    Gradient(colors: [Color(red: 0.025, green: 0.032, blue: 0.052), Color(red: 0.055, green: 0.075, blue: 0.125), Color(red: 0.02, green: 0.025, blue: 0.04)]),
                     startPoint: .zero,
                     endPoint: CGPoint(x: size.width, y: size.height)
                 ))
 
-                let shift = Double(step) * 0.52
+                let shift = Double(act) * 0.55
                 for i in 0..<3 {
-                    let phase = t * (0.35 + Double(i) * 0.12) + Double(i) * 2.1 + shift
+                    let phase = t * (0.34 + Double(i) * 0.11) + Double(i) * 2.1 + shift
                     var path = Path()
-                    let yBase = size.height * (0.26 + Double(i) * 0.23)
-                    path.move(to: CGPoint(x: -40, y: yBase + sin(phase) * 55))
+                    let yBase = size.height * (0.24 + Double(i) * 0.25)
+                    path.move(to: CGPoint(x: -50, y: yBase + sin(phase) * 60))
                     path.addCurve(
-                        to: CGPoint(x: size.width + 40, y: yBase + cos(phase * 0.8) * 65),
-                        control1: CGPoint(x: size.width * 0.32, y: yBase - 110 * sin(phase * 0.9)),
-                        control2: CGPoint(x: size.width * 0.68, y: yBase + 115 * cos(phase * 0.7))
+                        to: CGPoint(x: size.width + 50, y: yBase + cos(phase * 0.8) * 65),
+                        control1: CGPoint(x: size.width * 0.30, y: yBase - 120 * sin(phase * 0.9)),
+                        control2: CGPoint(x: size.width * 0.70, y: yBase + 120 * cos(phase * 0.7))
                     )
                     let tint = i == 1
-                        ? Color(red: 0.62, green: 0.78, blue: 1.0).opacity(0.14)
-                        : Color.white.opacity(i == 0 ? 0.12 : 0.08)
+                        ? Color(red: 0.65, green: 0.80, blue: 1.0).opacity(0.15)
+                        : Color.white.opacity(i == 0 ? 0.11 : 0.07)
                     ctx.stroke(
                         path,
-                        with: .linearGradient(
-                            Gradient(colors: [.clear, tint, .clear]),
-                            startPoint: CGPoint(x: 0, y: yBase),
-                            endPoint: CGPoint(x: size.width, y: yBase)
-                        ),
-                        lineWidth: size.width * (0.26 - Double(i) * 0.05)
+                        with: .linearGradient(Gradient(colors: [.clear, tint, .clear]), startPoint: CGPoint(x: 0, y: yBase), endPoint: CGPoint(x: size.width, y: yBase)),
+                        lineWidth: size.width * (0.28 - Double(i) * 0.05)
                     )
                 }
             }
-            .blur(radius: 28)
+            .blur(radius: 30)
         }
     }
 }
 
-/// Exact geometric vector Byra B mark (matching byra-dark.svg proportions).
 private struct ByraVectorMark: View {
     var body: some View {
         Canvas { ctx, size in

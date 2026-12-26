@@ -1,12 +1,12 @@
 {
-  "version": "2.6.0",
-  "versionName": "2.6.0",
-  "versionCode": 14,
+  "version": "2.6.1",
+  "versionName": "2.6.1",
+  "versionCode": 15,
   "minSdk": 26,
-  "fileName": "Byra-Android-2.6.0.apk",
-  "apkUrl": "downloads/Byra-Android-2.6.0.apk",
-  "size": 11052442,
-  "sha256": "fbe715192659f1fa23b0751d059590306acbd4fe0c3c445a15eb8f012c57e7a0",
-  "date": "2026-12-26T15:42:04Z",
-  "notes": "Byra 2.6.0: Personalized avatar/nickname welcome onboarding, flicker-free Beijing 33-channel default feed, Machined Titanium services console, anonymous feedback, and automatic in-app update prompts."
+  "fileName": "Byra-Android-2.6.1.apk",
+  "apkUrl": "downloads/Byra-Android-2.6.1.apk",
+  "size": 11080974,
+  "sha256": "ff8acefc0e73ebf4ae6c154a7e551c1738262bfb4a4794be2632ededc30ae4e4",
+  "date": "2026-12-26T16:50:31Z",
+  "notes": "Byra 2.6.1: Ultra-minimal Services console, 4-act flagship kinetic welcome cinema with 3D gravity-drop spinning metallic pass, silent academic auto-relogin on empty responses, semester-archived course notebooks, and deduplicated device telemetry."
 }
