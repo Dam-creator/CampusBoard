@@ -21,18 +21,6 @@ if [[ -z "$DEVICE_ID" && -f "$SCRIPT_DIR/.device-id" ]]; then
 elif [[ -z "$DEVICE_ID" && -f "$PROJECT_DIR/.local-device-id" ]]; then
   DEVICE_ID="$(tr -d '[:space:]' < "$PROJECT_DIR/.local-device-id")"
 fi
-if [[ -z "$DEVICE_ID" ]]; then
-  # Auto-discover the first paired physical iPhone if no explicit UDID is configured
-  DEVICE_ID="$(xcrun devicectl list devices --json-output /tmp/cb_autodetect.json >/dev/null 2>&1 && python3 -c '
-import json
-d = json.load(open("/tmp/cb_autodetect.json"))
-for dev in d.get("result", {}).get("devices", []):
-    hp = dev.get("hardwareProperties", {})
-    if hp.get("reality") == "physical" and hp.get("platform") == "iOS":
-        print(hp.get("udid") or dev.get("identifier") or "")
-        break
-' 2>/dev/null; rm -f /tmp/cb_autodetect.json)"
-fi
 MIN_HOURS_LEFT="${CAMPUSBOARD_MIN_HOURS_LEFT:-48}"
 LOG_DIR="$HOME/Library/Logs/CampusBoard"
 LOG_FILE="$LOG_DIR/auto-resign.log"
@@ -43,13 +31,19 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --check) MODE="check"; shift ;;
     --force) MODE="force"; shift ;;
+    --update) MODE="update"; shift ;;
     -h|--help)
-      echo "Usage: $0 [--check | --force]"
+      echo "Usage: $0 [--check | --update | --force]"
       exit 0
       ;;
     *) echo "Unknown flag: $1" >&2; exit 1 ;;
   esac
 done
+
+if [[ -z "$DEVICE_ID" ]]; then
+  echo "No paired Byra device configured. Set CAMPUSBOARD_DEVICE_ID or .local-device-id." >&2
+  exit 2
+fi
 
 log() {
   local line="[$(date '+%Y-%m-%d %H:%M:%S')] $*"
@@ -148,15 +142,19 @@ if [[ "$MODE" == "check" ]]; then
   exit 0
 fi
 
-NEEDS_RENEW="$(python3 -c "print('yes' if float('$HOURS_LEFT') <= float('$MIN_HOURS_LEFT') else 'no')")"
-if [[ "$MODE" != "force" && "$NEEDS_RENEW" != "yes" ]]; then
+NEEDS_RENEW="$(python3 -c 'import sys; print("yes" if float(sys.argv[1]) <= float(sys.argv[2]) else "no")' "$HOURS_LEFT" "$MIN_HOURS_LEFT")"
+if [[ "$MODE" == "auto" && "$NEEDS_RENEW" != "yes" ]]; then
   log "SKIP: Profile valid until $EXP_HUMAN (${HOURS_LEFT}h left > ${MIN_HOURS_LEFT}h threshold)."
   exit 0
 fi
 
 if [[ "$REACHABLE" != "yes" ]]; then
+  if [[ "$MODE" == "update" ]]; then
+    log "DEFER: Paired iPhone unavailable. No app or provisioning change was made."
+    exit 3
+  fi
   log "DEFER: Profile needs renewal (${HOURS_LEFT}h left), but iPhone is unreachable right now."
-  URGENT="$(python3 -c "print('yes' if float('$HOURS_LEFT') <= 24 else 'no')")"
+  URGENT="$(python3 -c 'import sys; print("yes" if float(sys.argv[1]) <= 24 else "no")' "$HOURS_LEFT")"
   if [[ "$URGENT" == "yes" ]]; then
     notify "校园信息台签名即将到期" "剩余约 ${HOURS_LEFT} 小时（${EXP_HUMAN} 到期），请将 iPhone 与 Mac 连入同一 Wi-Fi 或插线自动续签。"
   fi
@@ -176,6 +174,8 @@ restore_profiles_on_error() {
 }
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
+# A version update reuses the current profile. Never remove it to install a release.
+if [[ "$MODE" != "update" ]]; then
 # Move expiring profile aside so Xcode -allowProvisioningUpdates mints a fresh 7-day profile from Apple
 python3 - "$BUNDLE_ID" "$BACKUP_PROFILES" << 'PY'
 import glob, os, plistlib, shutil, subprocess, sys
@@ -193,6 +193,7 @@ for pat in [
         except Exception:
             pass
 PY
+fi
 
 if ! xcodebuild \
   -project "$PROJECT" \
@@ -219,4 +220,4 @@ fi
 NEW_STATUS="$(profile_hours_left)"
 NEW_EXP="${NEW_STATUS#*|}"
 log "SUCCESS: Re-signed and installed on iPhone. New expiry: $NEW_EXP"
-notify "校园信息台已自动续签 7 天" "已更新到最新构建，新有效期至 ${NEW_EXP}。"
+notify "Byra 已更新" "已安装本地构建，签名有效期至 ${NEW_EXP}。"

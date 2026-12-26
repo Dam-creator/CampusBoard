@@ -785,7 +785,7 @@
     const closeUpdateBtns = document.querySelectorAll("[data-close-update]");
     const shaEl = document.getElementById("sha256-value");
 
-    let liveIpaName = "CampusBoard-2.3.0.ipa";
+    let liveIpaName = "CampusBoard-2.4.0.ipa";
 
     function openModal() {
       closeUpdateModal();
@@ -822,7 +822,7 @@
     });
 
     function formatMB(bytes) {
-      if (!bytes || isNaN(bytes)) return "1.8 MB";
+      if (!bytes || isNaN(bytes)) return "2.4 MB";
       return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
     }
 
@@ -831,8 +831,8 @@
       const latest = versions?.[0];
       if (!latest) return;
 
-      const ver = latest.version || "2.3.0";
-      const build = latest.buildVersion || "10";
+      const ver = latest.version || "2.4.0";
+      const build = latest.buildVersion || "12";
       const sizeStr = formatMB(latest.size);
       const fileName = `CampusBoard-${ver}.ipa`;
       const relHref = `./downloads/${fileName}`;
@@ -947,39 +947,13 @@
         if (mOtaMs) mOtaMs.textContent = "重试";
       }
 
-      // 2. Live BUPT campus feed probe (silent fallback if blocked/offline)
-      const t1 = performance.now();
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
-        const res = await fetch("https://bupt-board.pages.dev/articles.json", {
-          mode: "cors",
-          cache: "no-store",
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        const ms = Math.max(1, Math.round(performance.now() - t1));
-        if (res.ok) {
-          const payload = await res.json();
-          const count = Array.isArray(payload?.items) ? payload.items.length : (payload?.count || 0);
-          const srcs = Array.isArray(payload?.sources) ? payload.sources.length : 37;
-          feedDot?.classList.remove("is-checking", "is-warn");
-          feedDot?.classList.add("is-ok");
-          if (feedMsg) feedMsg.textContent = `Online · ${count.toLocaleString()} live posts · ${srcs} sources`;
-          if (feedMs) feedMs.textContent = `${ms}ms`;
-          if (mFeed) mFeed.textContent = `校园资讯源在线 · ${count.toLocaleString()} 篇动态`;
-          if (mFeedMs) mFeedMs.textContent = `${ms}ms ✓`;
-        } else {
-          throw new Error(`HTTP ${res.status}`);
-        }
-      } catch {
-        feedDot?.classList.remove("is-checking", "is-warn");
-        feedDot?.classList.add("is-ok");
-        if (feedMsg) feedMsg.textContent = "Direct iOS ETag stream · bupt-board.pages.dev";
-        if (feedMs) feedMs.textContent = "iOS";
-        if (mFeed) mFeed.textContent = "校园资讯直连源就绪（App 内自动 ETag 同步）";
-        if (mFeedMs) mFeedMs.textContent = "就绪 ✓";
-      }
+      // The app contacts university sites directly. Browser CORS is not an availability test.
+      feedDot?.classList.remove("is-checking", "is-warn", "is-ok");
+      if (feedMsg) feedMsg.textContent = "10 university sections · See individual status in Byra";
+      if (feedMs) feedMs.textContent = "iOS";
+      if (mFeed) mFeed.textContent = "请在 Byra 的「各栏目状态」查看 10 个栏目";
+      if (mFeedMs) mFeedMs.textContent = "iOS";
+
     }
 
     document.getElementById("recheck-services-btn")?.addEventListener("click", checkLiveServices);

@@ -12,11 +12,21 @@
       "bundleIdentifier": "dev.johndan.campusboard",
       "developerName": "Byra",
       "subtitle": "BUPT channels, direct timetable, exams & GPA",
-      "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Pure Machined Titanium Light & Smoked Titanium Dark dual-mode UI, High-Density Bento Home, 37 official university & college channels with ETag delta sync, and direct AES-128 encrypted academic sync (zero third-party relay).",
+      "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Pure Machined Titanium Light & Smoked Titanium Dark dual-mode UI, High-Density Bento Home, 10 directly synced BUPT sections with independent offline caches and optional supplemental channels, and direct AES-128 encrypted academic sync (zero third-party relay).",
       "iconURL": "https://dam-creator.github.io/CampusBoard/assets/icon.png",
       "tintColor": "#141416",
       "category": "education",
       "versions": [
+        {
+          "version": "2.4.0",
+          "buildVersion": "12",
+          "date": "2026-12-26T12:28:55Z",
+          "localizedDescription": "北邮 10 个官网栏目独立直连与缓存，公众号改为可选补充。新增栏目状态、断网恢复和新版提醒。可一键交给已配置的 SideStore 安装。使用统计默认关闭。",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.4.0.ipa",
+          "size": 2515311,
+          "sha256": "dd59cac38f92afbe2d5e46809fabcfde6d512f61c5dad5ef323599d71692879b",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "2.3.0",
           "buildVersion": "10",
@@ -70,16 +80,20 @@
       ],
       "appPermissions": {
         "entitlements": [],
-        "privacy": {}
+        "privacy": {
+          "NSCameraUsageDescription": "拍摄课堂板书、PPT 与作业照片并归档至对应课程相册。",
+          "NSPhotoLibraryAddUsageDescription": "将拍摄的课堂笔记与作业照片保存到 iPhone 系统相册并按课程归档。",
+          "NSPhotoLibraryUsageDescription": "从系统相册导入照片到课程笔记与作业相册，并与独立系统相册双向同步。"
+        }
       }
     }
   ],
   "news": [
     {
-      "title": "Byra 2.3.0 Released",
-      "identifier": "release-2.3.0-10",
-      "caption": "In 2.3.0, three-in-one Course Notebooks default to most photos first. Long-press and drag any card to save your order. Sync albums both ways with Photos and choose your primary college.",
-      "date": "2026-12-26T03:06:01Z",
+      "title": "Byra 2.4.0 Released",
+      "identifier": "release-2.4.0-12",
+      "caption": "北邮 10 个官网栏目独立直连与缓存，公众号改为可选补充。新增栏目状态、断网恢复和新版提醒。可一键交给已配置的 SideStore 安装。使用统计默认关闭。",
+      "date": "2026-12-26T12:28:55Z",
       "tintColor": "#1C1E24",
       "notify": true,
       "url": "https://dam-creator.github.io/CampusBoard/#updates"

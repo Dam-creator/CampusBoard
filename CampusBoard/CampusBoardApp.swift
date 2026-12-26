@@ -12,6 +12,9 @@ import SwiftUI
 
 @main
 struct CampusBoardApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var updates = ReleaseReminder()
+    @StateObject private var usage = UsageSettings()
     @StateObject private var feed = FeedStore()
     @StateObject private var channels = ChannelPreferences()
     @StateObject private var academics = AcademicsStore()
@@ -39,10 +42,18 @@ struct CampusBoardApp: App {
                     .tabItem { Label("待办", systemImage: "checkmark.square") }
                     .tag(4)
             }
+            .environmentObject(usage)
+            .modifier(ReleaseNotice(reminder: updates))
             .environmentObject(feed).environmentObject(channels).environmentObject(academics)
             .environmentObject(notebooks).environmentObject(tasks).environmentObject(navigation)
             .environment(\.locale, Locale(identifier: "zh_CN"))
             .tint(.primary)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    Task { await feed.load() }
+                    checkServices()
+                }
+            }
             .task {
                 if Self.demo {
                     academics.preview()
@@ -63,9 +74,16 @@ struct CampusBoardApp: App {
                         navigation.tab = 3
                     }
                 }
+                checkServices()
                 await feed.load()
             }
         }
+    }
+
+    private func checkServices() {
+        guard !Self.demo else { return }
+        Task { await updates.foreground() }
+        Task { await usage.foreground() }
     }
 }
 

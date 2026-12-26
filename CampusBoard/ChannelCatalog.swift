@@ -39,7 +39,7 @@ struct Channel: Identifiable, Hashable {
 
 enum ChannelCatalog {
     static let all: [Channel] = [
-        .init("北京邮电大学","北邮官微",.official,"building.columns","北邮 bupt"),
+        .init("北京邮电大学","北邮校讯",.official,"building.columns","北邮 官微 bupt"),
         .init("北邮微教务","微教务",.official,"calendar","教务处"),
         .init("北邮研究生院","研究生院",.official,"graduationcap"),
         .init("北京邮电大学学生处","学生处",.official,"person.2"),

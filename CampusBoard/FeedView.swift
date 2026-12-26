@@ -5,7 +5,7 @@ struct FeedView: View {
     @EnvironmentObject private var prefs: ChannelPreferences
     @EnvironmentObject private var academics: AcademicsStore
     @State private var filters = FeedFilters()
-    @State private var sources = false
+    @State private var sources = ProcessInfo.processInfo.arguments.contains("-preview-sources")
     @State private var options = false
     @State private var searching = false
 
@@ -61,7 +61,7 @@ struct FeedView: View {
                             Text("全部").tag(ChannelGroup?.none)
                             ForEach(ChannelGroup.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
                         }.onChange(of: filters.group) { filters.source = nil }
-                        Picker("公众号", selection: $filters.source) {
+                        Picker("资讯频道", selection: $filters.source) {
                             Text("全部").tag(String?.none)
                             ForEach(store.channels.filter { filters.group == nil || filters.group == $0.group }) { Text($0.accountName).tag(Optional($0.id)) }
                         }
@@ -272,7 +272,7 @@ private struct HomeBento: View {
                     .font(.system(size: 26, weight: .bold)).monospacedDigit()
                 Text(active ? (days == nil ? "" : "天") : "篇 / 7 天").foregroundStyle(.secondary)
             }
-            Text(active ? (exam.map { $0.name + ($0.seat.isEmpty ? "" : " · 座\($0.seat)") } ?? "暂无考试安排") : "\(store.channels.count) 频道 · ETag 直连")
+            Text(active ? (exam.map { $0.name + ($0.seat.isEmpty ? "" : " · 座\($0.seat)") } ?? "暂无考试安排") : "\(store.activeChannelCount) 个活跃频道")
                 .foregroundStyle(.secondary)
             CampusHairline()
             Text(active ? "GPA \(data.gpa) · 均分 \(data.average)" : "登录教务同步考试 →")
@@ -344,7 +344,7 @@ struct FeedResults: View {
                 ProgressView().frame(maxWidth: .infinity).padding()
             } else if visible.isEmpty {
                 ContentUnavailableView("暂无资讯", systemImage: "newspaper",
-                    description: Text(filters.following && prefs.followedAccounts.isEmpty ? "先到频道页关注感兴趣的公众号。" : "试试其他关键词或筛选条件。"))
+                    description: Text(filters.following && prefs.followedAccounts.isEmpty ? "先到频道页关注感兴趣的频道。" : "试试其他关键词或筛选条件。"))
             } else {
                 HStack {
                     CampusEyebrow(text: channel?.shortName ?? (pinned != nil ? "我的学院 · 最新动态" : filters.newestFirst ? "校园 · 最新动态" : "校园 · 历史动态"))

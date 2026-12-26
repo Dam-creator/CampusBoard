@@ -1,76 +1,172 @@
 import Foundation
 import Combine
+import Network
 
 struct FeedSource: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String
     var url: URL
-    static let builtin = FeedSource(id: UUID(uuidString:"79CB9BF0-5CB7-4C25-879E-F5F2205C25DA")!, name:"北邮信息差公开聚合源",url:URL(string:"https://bupt-board.pages.dev/articles.json")!)
+    static let builtin = FeedSource(id: UUID(uuidString:"99BC1C7C-7273-4E97-AD41-58663A4AB72C")!,
+                                    name: "北邮官网直连", url: OfficialPage.all[0].url)
+    // Preserve the 2.3 cache key. Never contact this host unless the user opts in.
+    static let legacy = FeedSource(id: UUID(uuidString:"79CB9BF0-5CB7-4C25-879E-F5F2205C25DA")!,
+                                  name: "公众号补充源", url: URL(string:"https://bupt-board.pages.dev/articles.json")!)
     var isDefault: Bool { id == Self.builtin.id }
-    var cache: URL { URL.applicationSupportDirectory.appendingPathComponent("feed-\(id).plist") }
+}
+
+struct FeedEndpoint: Identifiable {
+    let id: String
+    let name: String
+    let url: URL
+    let page: OfficialPage?
+    var isLegacy: Bool { id == FeedSource.legacy.id.uuidString }
+
+    init(_ page: OfficialPage) {
+        self.page = page
+        id = page.id
+        name = page.title
+        url = page.url
+    }
+    init(_ source: FeedSource) {
+        page = nil
+        id = source.id.uuidString
+        name = source.name
+        url = source.url
+    }
+
+    func file(_ directory: URL) -> URL { directory.appendingPathComponent("feed-\(id).plist") }
+
+    func cached(in directory: URL) -> FeedPart? {
+        if let data = try? Data(contentsOf: file(directory)),
+           let cache = try? PropertyListDecoder().decode(FeedCache.self, from: data),
+           cache.url == url, let part = try? FeedPart(cache) { return part }
+        if isLegacy {
+            for folder in [directory, .cachesDirectory] {
+                if let bytes = try? Data(contentsOf: folder.appendingPathComponent("campus-public-feed.json")),
+                   let part = try? FeedPart(FeedCache(url: url, data: bytes, etag: nil, synced: (try? folder.appendingPathComponent("campus-public-feed.json").resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)) {
+                    return part
+                }
+            }
+        }
+        return nil
+    }
+
+    func fetch(previous: FeedPart?, loader: FeedLoader) async throws -> FeedPart {
+        let response = try await loader(self, previous?.cache.etag)
+        try Task.checkCancellation()
+        if response.code == 304, var part = previous, part.cache.etag != nil {
+            part.cache.synced = Date()
+            return part
+        }
+        guard response.code == 200 else { throw PublicFailure.status(response.code) }
+        let data: Data
+        if let page {
+            var articles = try page.parse(response.data)
+            if let previous, let history = try? JSONDecoder().decode([OfficialPage.Story].self, from: previous.cache.data) {
+                let current = Set(articles.map(\.id))
+                articles += history.filter { !current.contains($0.id) }.prefix(max(0, 100 - articles.count))
+            }
+            data = try JSONEncoder().encode(articles)
+        } else {
+            data = response.data
+        }
+        return try FeedPart(FeedCache(url: url, data: data, etag: response.etag, synced: Date()))
+    }
+
+    static let live: FeedLoader = { endpoint, etag in
+        if endpoint.page != nil {
+            return try await PublicHTTP.get(endpoint.url, etag: etag, limit: 1_500_000,
+                                            timeout: 8, accept: "text/html")
+        }
+        return try await PublicHTTP.get(endpoint.url, etag: etag)
+    }
+}
+
+typealias FeedLoader = @Sendable (FeedEndpoint, String?) async throws -> PublicReply
+
+struct FeedCache: Codable {
+    let url: URL
+    let data: Data
+    let etag: String?
+    var synced: Date
+}
+
+struct FeedPart {
+    var cache: FeedCache
+    let entries: [FeedEntry]
+    let names: Set<String>
+    init(_ cache: FeedCache) throws {
+        self.cache = cache
+        let payload = try JSONDecoder().decode(FeedPayload.self, from: cache.data)
+        entries = payload.entries()
+        guard !entries.isEmpty else { throw PublicFailure.unreadable }
+        names = Set(payload.sources.map(\.name))
+    }
 }
 
 private struct FeedSnapshot {
     let entries: [FeedEntry]
-    let grouped: [String:[FeedEntry]]
+    let grouped: [String: [FeedEntry]]
     let channels: [Channel]
-    let etag: String?
-    let synced: Date
-    init(data:Data,etag:String?,synced:Date) throws {
-        self.etag = etag; self.synced = synced
-        let payload = try JSONDecoder().decode(FeedPayload.self,from:data)
-        entries = payload.entries()
-        grouped = Dictionary(grouping:entries,by:\.source)
-        let extras = Set(grouped.keys).union(payload.sources.map(\.name)).subtracting(ChannelCatalog.byName.keys)
-        channels = ChannelCatalog.all + extras.sorted().map(ChannelCatalog.channel)
-    }
-}
-
-private struct FeedCache: Codable {
-    let url: URL
-    let data: Data
-    let etag: String?
-    let synced: Date
-
-    static func read(_ source: FeedSource) -> FeedSnapshot? {
-        if let bytes = try? Data(contentsOf:source.cache),
-           let saved = try? PropertyListDecoder().decode(Self.self,from:bytes), saved.url == source.url,
-           let snapshot = try? FeedSnapshot(data:saved.data,etag:saved.etag,synced:saved.synced) { return snapshot }
-        guard source.isDefault else { return nil }
-        for folder in [URL.applicationSupportDirectory, .cachesDirectory] {
-            let file = folder.appendingPathComponent("campus-public-feed.json")
-            if let bytes = try? Data(contentsOf:file), let parsed = try? FeedSnapshot(data:bytes,etag:nil,synced:.distantPast) { return parsed }
+    init(_ parts: [FeedPart]) {
+        var seen = Set<String>()
+        entries = parts.flatMap(\.entries).filter { seen.insert($0.id).inserted }.sorted {
+            if $0.date == $1.date { return $0.id < $1.id }
+            return ($0.date ?? .distantPast) > ($1.date ?? .distantPast)
         }
-        return nil
+        grouped = Dictionary(grouping: entries, by: \.source)
+        let extras = Set(grouped.keys).union(parts.flatMap(\.names)).subtracting(ChannelCatalog.byName.keys)
+        channels = ChannelCatalog.all + extras.sorted().map(ChannelCatalog.channel)
     }
 }
 
 @MainActor final class FeedStore: ObservableObject {
     @Published private(set) var sources: [FeedSource]
     @Published private(set) var selected: FeedSource
-    @Published private(set) var displayed: FeedSource?
+    @Published private(set) var supplement: Bool
     @Published private(set) var message: String?
     @Published private(set) var isLoading = false
     @Published private(set) var lastSync: Date?
     @Published private(set) var revision = 0
+    @Published private(set) var diagnostics = [String: String]()
     @Published private var snapshot: FeedSnapshot?
     var entries: [FeedEntry] { snapshot?.entries ?? [] }
+    var activeChannelCount: Int { snapshot?.grouped.count ?? 0 }
     var channels: [Channel] { snapshot?.channels ?? ChannelCatalog.all }
     func entries(for channel: Channel) -> [FeedEntry] { snapshot?.grouped[channel.id] ?? [] }
+    private var pathMonitor: NWPathMonitor?
+    private var wasOffline = false
+    private var recoveredWhileLoading = false
+    private var currentRefresh: Task<Void, Never>?
     private var generation = 0
-    private var started = false
+    private var lastAttempt: Date?
+    private var parts = [String: FeedPart]()
+    private let directory: URL
+    private let defaults: UserDefaults
+    private let loader: FeedLoader
 
-    init() {
-        let defaults = UserDefaults.standard
+    var endpoints: [FeedEndpoint] {
+        if !selected.isDefault { return [FeedEndpoint(selected)] }
+        return OfficialPage.all.map(FeedEndpoint.init) + (supplement ? [FeedEndpoint(.legacy)] : [])
+    }
+
+    init(defaults: UserDefaults = .standard, directory: URL = .applicationSupportDirectory,
+         loader: @escaping FeedLoader = FeedEndpoint.live) {
+        self.defaults = defaults
+        self.directory = directory
+        self.loader = loader
         let saved = (try? JSONDecoder().decode([FeedSource].self, from: defaults.data(forKey:"feedSources") ?? Data())) ?? []
-        sources = [.builtin] + saved
-        selected = saved.first { $0.id.uuidString == defaults.string(forKey:"selectedFeed") } ?? .builtin
+        var ids: Set<UUID> = [FeedSource.builtin.id, FeedSource.legacy.id]
+        let custom = saved.filter { ids.insert($0.id).inserted && secureLink($0.url.absoluteString) == $0.url }
+        sources = [.builtin] + custom
+        selected = custom.first { $0.id.uuidString == defaults.string(forKey:"selectedFeed") } ?? .builtin
+        supplement = defaults.bool(forKey: "includeWechatFeed")
     }
 
     func save(_ source: FeedSource) async {
-        guard !source.isDefault else { return }
+        guard !source.isDefault, source.id != FeedSource.legacy.id, secureLink(source.url.absoluteString) == source.url else { return }
         if let i = sources.firstIndex(where: { $0.id == source.id }) {
-            if sources[i].url != source.url { try? FileManager.default.removeItem(at: source.cache) }
+            if sources[i].url != source.url { try? FileManager.default.removeItem(at: FeedEndpoint(source).file(directory)) }
             sources[i] = source
         } else { sources.append(source) }
         persist()
@@ -80,92 +176,160 @@ private struct FeedCache: Codable {
     func delete(_ source: FeedSource) async {
         guard !source.isDefault else { return }
         sources.removeAll { $0.id == source.id }
-        try? FileManager.default.removeItem(at:source.cache)
+        try? FileManager.default.removeItem(at: FeedEndpoint(source).file(directory))
         persist()
         if selected.id == source.id { await select(.builtin) }
     }
 
+    func includeSupplement(_ value: Bool) async {
+        supplement = value
+        defaults.set(value, forKey: "includeWechatFeed")
+        if selected.isDefault { await select(.builtin) }
+    }
+
     private func persist() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(sources.filter { !$0.isDefault }),forKey:"feedSources")
+        defaults.set(try? JSONEncoder().encode(sources.filter { !$0.isDefault }),forKey:"feedSources")
     }
 
     func select(_ source: FeedSource) async {
         selected = source
-        UserDefaults.standard.set(source.id.uuidString,forKey:"selectedFeed")
-        snapshot = nil; displayed = nil; lastSync = nil; revision += 1
+        defaults.set(source.id.uuidString,forKey:"selectedFeed")
+        parts.removeAll()
+        diagnostics.removeAll()
+        snapshot = nil
+        lastSync = nil
+        revision += 1
         await refresh()
     }
 
-    func load() async {
-        if !started { started = true; await refresh() }
+    deinit { pathMonitor?.cancel() }
+
+    private func observeConnectivity() {
+        guard pathMonitor == nil else { return }
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let online = path.status == .satisfied
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let recovered = wasOffline && online
+                wasOffline = !online
+                if recovered {
+                    if isLoading { recoveredWhileLoading = true }
+                    else if message != nil { await refresh() }
+                }
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "Byra.Connectivity"))
+        pathMonitor = monitor
     }
 
-    private func publish(_ result: FeedSnapshot, from source: FeedSource) {
-        snapshot = result; displayed = source; revision += 1
-        let key = "sync.\(source.id)"
-        lastSync = max(result.synced, UserDefaults.standard.object(forKey:key) as? Date ?? .distantPast)
+    func load() async {
+        observeConnectivity()
+        guard !isLoading, Date().timeIntervalSince(lastAttempt ?? .distantPast) > (message == nil ? 900 : 60) else { return }
+        await refresh()
+    }
+
+    private func publish() {
+        let ordered = endpoints.compactMap { parts[$0.id] }
+        snapshot = FeedSnapshot(ordered)
+        revision += 1
+        lastSync = ordered.map(\.cache.synced).max()
     }
 
     func refresh() async {
+        currentRefresh?.cancel()
         generation += 1
         let ticket = generation
-        isLoading = true; message = nil
-        defer { if generation == ticket { isLoading = false } }
-        // Only fall back to the public endpoint when a custom feed has no usable cache.
-        for source in selected.isDefault ? [selected] : [selected, .builtin] {
-            if snapshot == nil, let cached = await Task.detached(priority:.userInitiated,operation:{ FeedCache.read(source) }).value {
-                guard generation == ticket else { return }
-                publish(cached,from:source)
+        let work = Task { await self.refreshEndpoints(ticket) }
+        currentRefresh = work
+        await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            work.cancel()
+        }
+        if ticket == generation { currentRefresh = nil }
+    }
+
+    private func refreshEndpoints(_ ticket: Int) async {
+        guard ticket == generation else { return }
+        isLoading = true
+        lastAttempt = Date()
+        message = nil
+        defer {
+            if generation == ticket {
+                isLoading = false
+                if Task.isCancelled { lastAttempt = nil }
+                let shouldRetry = recoveredWhileLoading && message != nil && !Task.isCancelled
+                recoveredWhileLoading = false
+                if shouldRetry {
+                    Task { [weak self] in
+                        guard let self, self.generation == ticket else { return }
+                        await self.refresh()
+                    }
+                }
             }
-            guard generation == ticket else { return }
-            do {
-                var request = URLRequest(url:source.url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:18)
-                request.setValue("application/json",forHTTPHeaderField:"Accept")
-                if displayed == source { request.setValue(snapshot?.etag,forHTTPHeaderField:"If-None-Match") }
-                let (data,response) = try await URLSession.shared.data(for:request)
-                guard generation == ticket, let http = response as? HTTPURLResponse else { return }
-                let now = Date()
-                if http.statusCode != 304 || displayed != source {
-                    guard (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
-                    let tag = http.value(forHTTPHeaderField:"ETag")
-                    let (parsed,bytes) = try await Task.detached(priority:.userInitiated) {
-                        let parsed = try FeedSnapshot(data:data,etag:tag,synced:now)
-                        let cache = FeedCache(url:source.url,data:data,etag:tag,synced:now)
-                        return (parsed,try PropertyListEncoder().encode(cache))
-                    }.value
-                    guard generation == ticket else { return }
-                    publish(parsed,from:source)
+        }
+        let targets = endpoints, folder = directory, load = loader
+        if parts.isEmpty {
+            let cached = await Task.detached(priority: .userInitiated) {
+                targets.compactMap { target in target.cached(in: folder).map { (target.id, $0) } }
+            }.value
+            guard ticket == generation, !Task.isCancelled else { return }
+            parts = Dictionary(uniqueKeysWithValues: cached)
+            if !parts.isEmpty { publish() }
+        }
+        diagnostics = [:]
+        var errors = [String: String]()
+        await withTaskGroup(of: (FeedEndpoint, Result<FeedPart, Error>).self) { group in
+            for target in targets {
+                let old = parts[target.id]
+                group.addTask {
+                    do { return (target, .success(try await target.fetch(previous: old, loader: load))) }
+                    catch { return (target, .failure(error)) }
+                }
+            }
+            for await (target, result) in group {
+                guard ticket == generation, !Task.isCancelled else { group.cancelAll(); return }
+                switch result {
+                case .success(let part):
+                    parts[target.id] = part
+                    var status = "\(part.entries.count) 条"
+                    if let newest = part.entries.first?.date {
+                        status += " · 最新 " + CampusTime.format(newest, "yyyy.MM.dd")
+                    }
                     do {
-                        try FileManager.default.createDirectory(at:.applicationSupportDirectory,withIntermediateDirectories:true)
-                        try bytes.write(to:source.cache,options:.atomic)
-                    } catch { message = "同步成功，离线缓存写入失败。" }
+                        let bytes = try await Task.detached { try PropertyListEncoder().encode(part.cache) }.value
+                        guard ticket == generation, !Task.isCancelled else { group.cancelAll(); return }
+                        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                        try bytes.write(to: target.file(folder), options: .atomic)
+                    } catch { status += " · 无法写入缓存" }
+                    diagnostics[target.id] = status
+                    publish()
+                case .failure(let error):
+                    let reason = syncReason(error)
+                    errors[target.id] = reason
+                    let stale = parts[target.id].map {
+                        $0.cache.synced == .distantPast ? " · 已缓存" : " · 缓存 " + CampusTime.format($0.cache.synced, "MM.dd HH:mm")
+                    }
+                    diagnostics[target.id] = reason + (stale ?? " · 无缓存")
                 }
-                lastSync = now
-                UserDefaults.standard.set(now,forKey:"sync.\(source.id)")
-                if source != selected { message = "所选源不可用，已临时切至公开源。" }
-                return
-            } catch {
-                guard generation == ticket else { return }
-                if Task.isCancelled { started = false; return }
-                if let displayed {
-                    message = "同步失败，当前显示「\(displayed.name)」缓存。"
-                    return
-                }
-                message = "暂时无法同步，请检查数据源与网络。"
             }
+        }
+        guard ticket == generation, !Task.isCancelled, !errors.isEmpty else { return }
+        if errors.count == targets.count {
+            let cause = targets.compactMap { errors[$0.id] }.first ?? "同步失败"
+            message = cause + (entries.isEmpty ? "，请稍后重试。" : "，已保留离线内容。")
+        } else {
+            message = "\(targets.count - errors.count)/\(targets.count) 个栏目已更新，点此查看详情。"
         }
     }
 
-    nonisolated static func test(_ url:URL) async -> String {
+    nonisolated static func test(_ url: URL) async -> String {
         let start = Date()
-        var status = "连接失败"
         do {
-            let (data,response) = try await URLSession.shared.data(for:URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:16))
-            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            status = "HTTP \(code)"
-            let payload = try JSONDecoder().decode(FeedPayload.self,from:data)
-            status += " · \(payload.items.count) 条"
-        } catch { status += " · 无法读取资讯" }
-        return "\(status) · \(Int(Date().timeIntervalSince(start)*1000)) ms"
+            let reply = try await PublicHTTP.get(url)
+            let payload = try JSONDecoder().decode(FeedPayload.self, from: reply.data)
+            return "HTTP \(reply.code) · \(payload.items.count) 条 · \(Int(Date().timeIntervalSince(start)*1000)) ms"
+        } catch { return syncReason(error) }
     }
 }

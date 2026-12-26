@@ -14,7 +14,7 @@ struct ChannelsView: View {
     @State private var showsCollegePicker = false
     @State private var group: ChannelGroup? = .college
     private let shortcuts = [
-        ("北京邮电大学", "官微", "building.columns.fill"), ("北邮微教务", "微教务", "calendar"),
+        ("北京邮电大学", "校讯", "building.columns.fill"), ("北邮微教务", "微教务", "calendar"),
         ("北京邮电大学图书馆", "图书馆", "book.closed"), ("北邮就业创业", "就业", "briefcase"),
         ("北邮研究生院", "研院", "graduationcap")
     ]
@@ -246,6 +246,7 @@ struct ChannelDetailView:View {
     @EnvironmentObject private var store:FeedStore
     @EnvironmentObject private var prefs:ChannelPreferences
     @State private var filters = FeedFilters()
+    @State private var showServices = false
     var body:some View {
         ScrollView {
             LazyVStack(alignment:.leading,spacing:14) {
@@ -259,8 +260,20 @@ struct ChannelDetailView:View {
                         }
                     }.buttonStyle(.plain)
                 }.glassCard()
-                CampusSearch(query:$filters.query,prompt:"搜索本频道")
-                FeedResults(filters:filters,channel:channel)
+                if store.selected.isDefault && !store.supplement && store.entries(for: channel).isEmpty &&
+                    !OfficialPage.all.contains(where: { $0.account == channel.accountName }) {
+                    ContentUnavailableView {
+                        Label("这个频道暂无直连栏目", systemImage: "text.bubble")
+                    } description: {
+                        Text("如需公众号文章，可在资讯来源中开启补充源。")
+                    } actions: {
+                        Button("管理资讯来源") { showServices = true }
+                    }
+                    .sheet(isPresented: $showServices) { FeedSourcesView() }
+                } else {
+                    CampusSearch(query:$filters.query,prompt:"搜索本频道")
+                    FeedResults(filters:filters,channel:channel)
+                }
             }.padding(16)
         }.navigationTitle(channel.shortName).navigationBarTitleDisplayMode(.inline).background { CampusBackdrop() }
     }

@@ -67,6 +67,72 @@ struct MapEvent: Decodable, Hashable {
 }
 
 struct FeedPayload: Decodable {
+    private struct Lossy<T: Decodable>: Decodable {
+        let value: T?
+        init(from decoder: Decoder) {
+            value = try? T(from: decoder)
+        }
+    }
+
+    private static func decodeLossy<T: Decodable>(from container: inout UnkeyedDecodingContainer) -> [T] {
+        var out: [T] = []
+        while !container.isAtEnd {
+            if (try? container.decodeNil()) == true { continue }
+            let idx = container.currentIndex
+            if let v = (try? container.decode(Lossy<T>.self))?.value {
+                out.append(v)
+            } else if container.currentIndex == idx {
+                break
+            }
+        }
+        return out
+    }
+
+    private static func decodeLossyArray<T: Decodable>(
+        from c: KeyedDecodingContainer<Keys>,
+        forKey key: Keys
+    ) -> [T] {
+        guard var u = try? c.nestedUnkeyedContainer(forKey: key) else { return [] }
+        return decodeLossy(from: &u)
+    }
+
+    private static func decodeID<K: CodingKey>(from c: KeyedDecodingContainer<K>, forKey key: K) -> String? {
+        if let s = try? c.decode(String.self, forKey: key) { return s }
+        if (try? c.decode(Bool.self, forKey: key)) != nil { return nil }
+        if let i = try? c.decode(Int64.self, forKey: key) { return String(i) }
+        if let u = try? c.decode(UInt64.self, forKey: key) { return String(u) }
+        if let d = try? c.decode(Double.self, forKey: key), d.isFinite {
+            return Int64(exactly: d).map(String.init) ?? String(d)
+        }
+        return nil
+    }
+
+    private static func decodeFiniteDouble<K: CodingKey>(from c: KeyedDecodingContainer<K>, forKey key: K) -> Double? {
+        if (try? c.decode(Bool.self, forKey: key)) != nil { return nil }
+        if let d = try? c.decode(Double.self, forKey: key) {
+            return d.isFinite ? d : nil
+        }
+        if let s = try? c.decode(String.self, forKey: key) {
+            let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let d = Double(trimmed), d.isFinite { return d }
+        }
+        return nil
+    }
+
+    private static func decodeInt<K: CodingKey>(from c: KeyedDecodingContainer<K>, forKey key: K) -> Int? {
+        if (try? c.decode(Bool.self, forKey: key)) != nil { return nil }
+        return try? c.decode(Int.self, forKey: key)
+    }
+
+    private static func decodeOptionalStringArray<K: CodingKey>(
+        from c: KeyedDecodingContainer<K>,
+        forKey key: K
+    ) -> [String]? {
+        guard var u = try? c.nestedUnkeyedContainer(forKey: key) else { return nil }
+        let values: [String] = decodeLossy(from: &u)
+        return values
+    }
+
     struct Article: Decodable {
         let id, talker, account: String?
         let title: String
@@ -74,29 +140,83 @@ struct FeedPayload: Decodable {
         let ts: Double?
         let time, body: String?
         let imgs, tags: [String]?
+
+        private enum CodingKeys: String, CodingKey {
+            case id, talker, account, title, url, digest, ts, time, body, imgs, tags
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let rawTitle = try c.decode(String.self, forKey: .title)
+            guard rawTitle.contains(where: { !$0.isWhitespace }) else {
+                throw DecodingError.dataCorruptedError(forKey: .title, in: c, debugDescription: "Empty title")
+            }
+            id = FeedPayload.decodeID(from: c, forKey: .id)
+            talker = try? c.decode(String.self, forKey: .talker)
+            account = try? c.decode(String.self, forKey: .account)
+            title = rawTitle
+            url = try? c.decode(String.self, forKey: .url)
+            digest = try? c.decode(String.self, forKey: .digest)
+            ts = FeedPayload.decodeFiniteDouble(from: c, forKey: .ts).flatMap { (0...32_503_680_000_000).contains($0) ? $0 : nil }
+            time = try? c.decode(String.self, forKey: .time)
+            body = try? c.decode(String.self, forKey: .body)
+            imgs = FeedPayload.decodeOptionalStringArray(from: c, forKey: .imgs)
+            tags = FeedPayload.decodeOptionalStringArray(from: c, forKey: .tags)
+        }
     }
+
     struct Source: Decodable {
         let name: String
         let talker: String?
         let count: Int?
+
+        private enum CodingKeys: String, CodingKey { case name, talker, count }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let rawName = try c.decode(String.self, forKey: .name)
+            guard rawName.contains(where: { !$0.isWhitespace }) else {
+                throw DecodingError.dataCorruptedError(forKey: .name, in: c, debugDescription: "Empty source name")
+            }
+            name = rawName
+            talker = try? c.decode(String.self, forKey: .talker)
+            count = FeedPayload.decodeInt(from: c, forKey: .count)
+        }
     }
+
     let generated: String?
     let count: Int?
     let sources: [Source]
     let items: [Article]
     let mapEvents: [MapEvent]
 
-    private enum Keys: CodingKey { case generated, count, sources, items, mapEvents }
+    private enum Keys: String, CodingKey { case generated, count, sources, items, mapEvents }
+
     init(from decoder: Decoder) throws {
         if let c = try? decoder.container(keyedBy: Keys.self) {
-            generated = try c.decodeIfPresent(String.self,forKey:.generated)
-            count = try c.decodeIfPresent(Int.self,forKey:.count)
-            sources = try c.decodeIfPresent([Source].self,forKey:.sources) ?? []
-            items = try c.decode([Article].self,forKey:.items)
-            mapEvents = try c.decodeIfPresent([MapEvent].self,forKey:.mapEvents) ?? []
+            generated = try? c.decode(String.self, forKey: .generated)
+            count = Self.decodeInt(from: c, forKey: .count)
+            sources = Self.decodeLossyArray(from: c, forKey: .sources)
+            mapEvents = Self.decodeLossyArray(from: c, forKey: .mapEvents)
+            var itemContainer = try c.nestedUnkeyedContainer(forKey: .items)
+            let decoded: [Article] = Self.decodeLossy(from: &itemContainer)
+            guard !decoded.isEmpty else {
+                throw DecodingError.dataCorruptedError(forKey: .items, in: c, debugDescription: "No valid articles")
+            }
+            items = decoded
         } else {
-            generated = nil; count = nil; sources = []; mapEvents = []
-            items = try [Article](from:decoder)
+            var itemContainer = try decoder.unkeyedContainer()
+            let decoded: [Article] = Self.decodeLossy(from: &itemContainer)
+            guard !decoded.isEmpty else {
+                throw DecodingError.dataCorrupted(
+                    .init(codingPath: decoder.codingPath, debugDescription: "No valid articles")
+                )
+            }
+            generated = nil
+            count = nil
+            sources = []
+            items = decoded
+            mapEvents = []
         }
     }
 

@@ -12,15 +12,17 @@ PROJECT="$PROJECT_DIR/CampusBoard.xcodeproj"
 DIST_DIR="$PROJECT_DIR/distribution"
 
 BASE_URL="${CAMPUSBOARD_BASE_URL:-https://dam-creator.github.io/CampusBoard}"
-RELEASE_NOTES="CampusBoard 2.3.0 sorts Course Notebooks by total class and homework photos by default, most to fewest. Long-press and drag any course card to save a custom order. Switch back to automatic sorting anytime. Each course combines 课堂笔记, 作业 and 随心记, with two-way sync between course albums and iPhone Photos. Choose your primary college in My College."
+RELEASE_NOTES="北邮 10 个官网栏目独立直连与缓存，公众号改为可选补充。新增栏目状态、断网恢复和新版提醒。可一键交给已配置的 SideStore 安装。使用统计默认关闭。"
+SYNC_MIRROR="no"
 PUBLISH_DOCS="yes"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --base-url) BASE_URL="${2%/}"; shift 2 ;;
+    --sync-mirror) SYNC_MIRROR="yes"; shift ;;
     --notes) RELEASE_NOTES="$2"; shift 2 ;;
     -h|--help)
-      echo "Usage: $0 [--base-url https://example.com/releases] [--notes '...']"
+      echo "Usage: $0 [--base-url https://example.com/releases] [--notes '...'] [--sync-mirror]"
       exit 0
       ;;
     *) echo "Unknown argument: $1" >&2; exit 1 ;;
@@ -52,6 +54,7 @@ if ! xcodebuild \
   -scheme CampusBoard \
   -configuration Release \
   -destination 'generic/platform=iOS' \
+  -derivedDataPath "$WORK_DIR/DerivedData" \
   -archivePath "$ARCHIVE_PATH" \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
@@ -102,9 +105,11 @@ printf "%s  %s\n" "$SHA256" "$IPA_NAME" > "$DIST_DIR/CampusBoard-${VERSION}.sha2
 # Generate AltStore / SideStore Source v2 JSON (preserving prior release history)
 ISO_DATE="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 EXISTING_SOURCE="$PROJECT_DIR/docs/source.json"
-python3 - "$DIST_DIR/source.json" "$EXISTING_SOURCE" "$DISPLAY_NAME" "$BUNDLE_ID" "$VERSION" "$BUILD" "$ISO_DATE" "$SIZE_BYTES" "$SHA256" "$MIN_OS" "$BASE_URL" "$IPA_NAME" "$RELEASE_NOTES" << 'PY'
-import json, os, sys
-out, existing_path, name, bid, ver, build, dt, size, sha, min_os, base, ipa, notes = sys.argv[1:]
+python3 - "$DIST_DIR/source.json" "$EXISTING_SOURCE" "$DISPLAY_NAME" "$BUNDLE_ID" "$VERSION" "$BUILD" "$ISO_DATE" "$SIZE_BYTES" "$SHA256" "$MIN_OS" "$BASE_URL" "$IPA_NAME" "$RELEASE_NOTES" "$APP_DST/Info.plist" << 'PY'
+import json, os, sys, plistlib
+out, existing_path, name, bid, ver, build, dt, size, sha, min_os, base, ipa, notes, plist = sys.argv[1:]
+with open(plist, "rb") as fp:
+    permissions = {k: v for k,v in plistlib.load(fp).items() if k.endswith("UsageDescription")}
 
 new_entry = {
     "version": ver,
@@ -141,14 +146,14 @@ source = {
             "bundleIdentifier": bid,
             "developerName": "Byra",
             "subtitle": "BUPT channels, direct timetable, exams & GPA",
-            "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Pure Machined Titanium Light & Smoked Titanium Dark dual-mode UI, High-Density Bento Home, 37 official university & college channels with ETag delta sync, and direct AES-128 encrypted academic sync (zero third-party relay).",
+            "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Pure Machined Titanium Light & Smoked Titanium Dark dual-mode UI, High-Density Bento Home, 10 directly synced BUPT sections with independent offline caches and optional supplemental channels, and direct AES-128 encrypted academic sync (zero third-party relay).",
             "iconURL": f"{base}/assets/icon.png",
             "tintColor": "#141416",
             "category": "education",
             "versions": [new_entry] + prior_versions[:8],
             "appPermissions": {
                 "entitlements": [],
-                "privacy": {}
+                "privacy": permissions
             }
         }
     ],
@@ -156,7 +161,7 @@ source = {
         {
             "title": f"Byra {ver} Released",
             "identifier": f"release-{ver}-{build}",
-            "caption": "In 2.3.0, three-in-one Course Notebooks default to most photos first. Long-press and drag any card to save your order. Sync albums both ways with Photos and choose your primary college.",
+            "caption": notes,
             "date": dt,
             "tintColor": "#1C1E24",
             "notify": True,
@@ -236,10 +241,15 @@ if [[ "$PUBLISH_DOCS" == "yes" ]]; then
     cp -f "$ICON_SRC" "$DOCS_DIR/assets/icon.png"
   fi
   touch "$DOCS_DIR/.nojekyll"
-  echo "  [PASS] Published docs/downloads/$IPA_NAME & docs/source.json"
+  echo "  [PASS] Staged docs/downloads/$IPA_NAME & docs/source.json"
 fi
 
 echo ""
+if [[ "$SYNC_MIRROR" == "yes" ]]; then
+  test -s "$PROJECT_DIR/LocalSigning.xcconfig" && test -s "$PROJECT_DIR/.local-device-id" || {
+    echo "Signing configuration or paired device missing. Mirror unchanged." >&2
+    exit 1
+  }
 echo "==> Syncing launchd auto-resign mirror to ~/Library/Application Support/CampusBoard..."
 APP_SUP="$HOME/Library/Application Support/CampusBoard"
 mkdir -p "$APP_SUP/BuildMirror"
@@ -254,6 +264,7 @@ cp -f "$PROJECT_DIR/scripts/auto_resign_iphone.sh" "$APP_SUP/auto_resign_iphone.
 chmod +x "$APP_SUP/auto_resign_iphone.sh"
 cp -f "$IPA_PATH" "$APP_SUP/CampusBoard-latest.ipa"
 echo "  [PASS] Auto-resign mirror synced ($APP_SUP)"
+fi
 
 echo ""
 echo "DONE: $IPA_PATH ($((SIZE_BYTES / 1024)) KB)"
