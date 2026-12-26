@@ -1,12 +1,12 @@
 {
-  "version": "2.6.1",
-  "versionName": "2.6.1",
-  "versionCode": 15,
+  "version": "2.7.0",
+  "versionName": "2.7.0",
+  "versionCode": 16,
   "minSdk": 26,
-  "fileName": "Byra-Android-2.6.1.apk",
-  "apkUrl": "downloads/Byra-Android-2.6.1.apk",
-  "size": 11080974,
-  "sha256": "ff8acefc0e73ebf4ae6c154a7e551c1738262bfb4a4794be2632ededc30ae4e4",
-  "date": "2026-12-26T16:50:31Z",
-  "notes": "Byra 2.6.1: Ultra-minimal Services console, 4-act flagship kinetic welcome cinema with 3D gravity-drop spinning metallic pass, silent academic auto-relogin on empty responses, semester-archived course notebooks, and deduplicated device telemetry."
+  "fileName": "Byra-Android-2.7.0.apk",
+  "apkUrl": "downloads/Byra-Android-2.7.0.apk",
+  "size": 11132058,
+  "sha256": "dbcfb8c659796671760e90bac807b78cb9086f2286b8236560574674f3e247c2",
+  "date": "2026-12-26T18:37:20Z",
+  "notes": "Byra 2.7.0: On-server BGE-small-zh + Qwen2.5 campus intelligence (Byra Pulse), personalized Today sorting, automatic irrelevant DDL filtering, opt-in lively notifications & service broadcasts, and minimalist top-bar ✨ access with animated welcome spotlight guide."
 }

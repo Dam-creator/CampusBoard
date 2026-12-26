@@ -18,6 +18,16 @@
       "category": "education",
       "versions": [
         {
+          "version": "2.7.0",
+          "buildVersion": "16",
+          "date": "2026-12-26T18:35:13Z",
+          "localizedDescription": "Byra 2.7.0: On-server BGE-small-zh + Qwen2.5 campus intelligence (Byra Pulse), personalized Today sorting, automatic irrelevant DDL filtering, opt-in lively notifications & service broadcasts, and minimalist top-bar ✨ access with animated welcome spotlight guide.",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.7.0.ipa",
+          "size": 2966517,
+          "sha256": "b75d7e7daf9a5ebc492ccc71d9f5f4b4d5d0a9d1045389ce48b906fd3e13e263",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.6.1",
           "buildVersion": "15",
           "date": "2026-12-26T16:50:22Z",
@@ -96,16 +106,6 @@
           "size": 1573563,
           "sha256": "501dfb6e44268491234ed0df66f9c772fc1469690c6648aa4d3087ef379fece8",
           "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.0.0",
-          "buildVersion": "6",
-          "date": "2026-12-25T09:08:22Z",
-          "localizedDescription": "1.0.0: Native BUPT CampusBoard — 37 organized college & official channels, direct AES-128 encrypted academic sync (timetable grid, exam countdown & .ics export, GPA dashboard), ETag delta sync, and AirPointer liquid monochrome glass UI.",
-          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-1.0.0.ipa",
-          "size": 1501282,
-          "sha256": "267a713e1614e6b9b501f1a0a8bd60f6f37c55da915de20858b19904eed55bbe",
-          "minOSVersion": "17.0"
         }
       ],
       "appPermissions": {
@@ -120,10 +120,10 @@
   ],
   "news": [
     {
-      "title": "Byra 2.6.1 Released",
-      "identifier": "release-2.6.1-15",
-      "caption": "极简重塑「服务」仪表页、全新 4 幕旗舰动态迎新动画与 3D 旋转掉落金属通行证；教务会话无返回自动重登、课程笔记防丢并按学期归档；全端持久化设备去重与教务绑定率统计。",
-      "date": "2026-12-26T16:50:22Z",
+      "title": "Byra 2.7.0 Released",
+      "identifier": "release-2.7.0-16",
+      "caption": "Byra 2.7.0: On-server BGE-small-zh + Qwen2.5 campus intelligence (Byra Pulse), personalized Today sorting, automatic irrelevant DDL filtering, opt-in lively notifications & service broadcasts, and minimalist top-bar ✨ access with animated welcome spotlight guide.",
+      "date": "2026-12-26T18:35:13Z",
       "tintColor": "#1C1E24",
       "notify": true,
       "url": "https://dam-creator.github.io/CampusBoard/#updates"

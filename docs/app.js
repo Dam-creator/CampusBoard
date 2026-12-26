@@ -453,7 +453,7 @@
 
   function initNotebooks() {
     const phone = document.getElementById("notebook-phone");
-    const steps = document.querySelectorAll(".step-controls button");
+    const steps = document.querySelectorAll("#notebooks .step-controls button");
     const selectTab = mountChrome(phone);
     const typed = document.getElementById("typed-note");
     const note = "复习第六章 · 采样与调制\n\n带宽为 B 的低通信号，采样频率要高于 2B，避免频谱混叠。\n\n周三答疑前，重做习题 6.4。";
@@ -957,7 +957,7 @@
       }
       const title = document.getElementById("release-title");
       const short = ver.split(".").slice(0, 2).join(".");
-      title.textContent = "Byra " + short + (short === "2.6" ? " — Personalized Welcome & Zero-Flicker Node" : short === "2.5" ? " — Beijing Fast Node & Android Companion" : short === "2.3" ? " — Sorted Course Notebooks & Live Photos Sync" : "");
+      title.textContent = "Byra " + short + (short === "2.7" ? " — Byra Pulse Dual-Model AI & Smart Alerts" : short === "2.6" ? " — Personalized Welcome & Zero-Flicker Node" : short === "2.5" ? " — Beijing Fast Node & Android Companion" : short === "2.3" ? " — Sorted Course Notebooks & Live Photos Sync" : "");
       const english = (text) => text && !/[一-龥]/.test(text);
       if (english(latest.localizedDescription)) {
         document.querySelectorAll("[data-live-notes]").forEach((el) => {
@@ -1214,8 +1214,459 @@
     }
   }
 
+  /* ------------------------------------------------------------------------
+     1.5. BYRA PULSE · TOUCH-CURSOR, REAL TYPING & HANDS-ON INTERACTIVE CINEMA
+     ------------------------------------------------------------------------ */
+  function initPulseShowcase() {
+    const device = document.getElementById("pulse-device");
+    const screen = document.getElementById("pulse-screen");
+    if (!device || !screen) return;
+
+    const personas = {
+      freshman: {
+        profile: "Freshman · SICE · Comm. Eng.",
+        shieldTitle: "Filtered 1 irrelevant DDL",
+        droppedTitle: "Faculty Medical Reimbursement",
+        cards: [
+          { src: "SICE", reason: "✦ Major Match", score: "98%", title: "Communication Lab Open Day & Hardware Track" },
+          { src: "Academic Affairs", reason: "✦ +0.5 Credit", score: "4d left", title: "Undergraduate Innovation Credit Submission" },
+          { src: "BUPT Official", reason: "✦ Campus-wide", score: "Today", title: "Winter Break Campus Shuttle Schedule" }
+        ],
+        alerts: [
+          { badge: "DDL NUDGE", title: "⏳ Due tomorrow · SICE", copy: "Innovation Credit closes tomorrow at 20:00 — 3 min to lock it in ✨" },
+          { badge: "SICE DROP", title: "✦ New in Your College", copy: "Communication Lab Open Day just opened 40 freshman seats." },
+          { badge: "BYRA DISPATCH", title: "📣 Live from Beijing Node", copy: "Neural ranking & smart opt-in alerts are now active across 33 channels." }
+        ]
+      },
+      grad: {
+        profile: "Grad Year 1 · CS · AI Systems",
+        shieldTitle: "Filtered 2 irrelevant DDLs",
+        droppedTitle: "Faculty Reimbursement & Freshman Intro",
+        cards: [
+          { src: "AI Colloquium", reason: "✦ AI Direction", score: "99%", title: "Frontier Multimodal & Reasoning Seminar" },
+          { src: "BUPT Career", reason: "✦ Grad R&D", score: "3d left", title: "2027 Spring AI Systems Internship Track" },
+          { src: "Graduate School", reason: "✦ Grad Stage", score: "Today", title: "Spring Thesis Proposal & Credit Audit" }
+        ],
+        alerts: [
+          { badge: "CAREER DDL", title: "🔥 Last day · BUPT Career", copy: "Spring AI Systems Internship closes tonight — jump straight in 🎯" },
+          { badge: "AI SEMINAR", title: "✦ CS & AI Drop", copy: "Frontier Multimodal Seminar starts tomorrow at 14:00 in Teach Bldg 3." },
+          { badge: "BYRA DISPATCH", title: "📣 Live from Beijing Node", copy: "Graduate DDL shield active — faculty & undergrad noise stays muted." }
+        ]
+      }
+    };
+
+    const stepBtns = document.querySelectorAll("[data-pulse-step]");
+    const personaBtns = document.querySelectorAll("[data-pulse-persona]");
+    const quickAskBtns = document.querySelectorAll("[data-pulse-quick-ask]");
+    const playBtn = document.getElementById("pulse-play-toggle");
+    const fireBtn = document.getElementById("pulse-fire-alert");
+
+    const homeSpark = document.getElementById("pulse-home-spark");
+    const sheetBell = document.getElementById("pulse-sheet-bell");
+    const sheetClose = document.getElementById("pulse-sheet-close");
+    const sheetPersona = document.getElementById("pulse-sheet-persona");
+    const profileText = document.getElementById("pulse-profile-text");
+    const islandLabel = document.getElementById("pulse-island-label");
+    const askForm = document.getElementById("pulse-ask-form");
+    const askInput = document.getElementById("pulse-ask-input");
+    const askSend = document.getElementById("pulse-ask-send");
+    const feedView = document.getElementById("pulse-feed-view");
+    const qaView = document.getElementById("pulse-qa-view");
+    const backFeedBtn = document.getElementById("pulse-back-feed");
+    const qaMs = document.getElementById("pulse-qa-ms");
+    const qaText = document.getElementById("pulse-qa-text");
+    const hitDays = document.getElementById("pulse-hit-days");
+    const hitSrc = document.getElementById("pulse-hit-src");
+    const hitTitle = document.getElementById("pulse-hit-title");
+    const addTaskBtn = document.getElementById("pulse-add-task");
+    const taskCountEl = document.getElementById("ph-task-count");
+    const shieldTitle = document.getElementById("pulse-shield-title");
+    const shieldToggle = document.getElementById("pulse-shield-toggle");
+    const droppedRow = document.getElementById("pulse-dropped-row");
+    const droppedTitle = document.getElementById("pulse-dropped-title");
+    const cards = Array.from(document.querySelectorAll("#pulse-feed-list .ps-card"));
+    const kbd = document.getElementById("pulse-keyboard");
+    const kbdKeys = Array.from(document.querySelectorAll("#pulse-keyboard .ps-keys span"));
+    const banner = document.getElementById("pulse-notif-banner");
+    const notifBadge = document.getElementById("pulse-notif-badge");
+    const notifTitle = document.getElementById("pulse-notif-title");
+    const notifCopy = document.getElementById("pulse-notif-copy");
+    const cursor = document.getElementById("pulse-cursor");
+
+    let step = 1;
+    let currentKey = "freshman";
+    let alertIdx = 0;
+    let showAllDropped = false;
+    let paused = reducedMotion;
+    let timers = [];
+
+    function clearTimers() {
+      timers.forEach((id) => clearTimeout(id));
+      timers = [];
+    }
+
+    function later(fn, ms) {
+      const id = setTimeout(fn, ms);
+      timers.push(id);
+      return id;
+    }
+
+    function moveCursorTo(el) {
+      if (!cursor || !el) return;
+      const sr = screen.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      if (!sr.width || !er.width) return;
+      const x = er.left - sr.left + er.width / 2 - 14;
+      const y = er.top - sr.top + er.height / 2 - 14;
+      cursor.classList.add("is-shown");
+      cursor.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    }
+
+    function tapAt(el, afterMs, cb) {
+      moveCursorTo(el);
+      later(() => {
+        cursor?.classList.add("is-tapping");
+        el?.classList.add("is-pressed");
+        later(() => {
+          cursor?.classList.remove("is-tapping");
+          el?.classList.remove("is-pressed");
+          cb?.();
+        }, 240);
+      }, afterMs);
+    }
+
+    function hideCursor() {
+      cursor?.classList.remove("is-shown", "is-tapping");
+    }
+
+    function setStepUI(n) {
+      step = n;
+      device.setAttribute("data-step", String(n));
+      stepBtns.forEach((b) => {
+        const active = Number(b.getAttribute("data-pulse-step")) === n;
+        b.setAttribute("aria-pressed", String(active));
+      });
+    }
+
+    function applyPersona(key, animate = true) {
+      if (!personas[key]) return;
+      currentKey = key;
+      const data = personas[key];
+      device.setAttribute("data-persona", key);
+      personaBtns.forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-pulse-persona") === key));
+      if (profileText) profileText.textContent = data.profile;
+      if (shieldTitle) shieldTitle.textContent = showAllDropped ? "Showing all campus DDLs" : data.shieldTitle;
+      if (droppedTitle) droppedTitle.textContent = data.droppedTitle;
+      cards.forEach((card, i) => {
+        const item = data.cards[i];
+        if (!item) return;
+        if (animate) card.classList.add("is-shuffling");
+        later(() => {
+          const s = card.querySelector("[data-f-src]");
+          const r = card.querySelector("[data-f-reason]");
+          const sc = card.querySelector("[data-f-score]");
+          const t = card.querySelector("[data-f-title]");
+          if (s) s.textContent = item.src;
+          if (r) r.textContent = item.reason;
+          if (sc) sc.textContent = item.score;
+          if (t) t.textContent = item.title;
+          card.classList.remove("is-shuffling");
+        }, animate ? 100 + i * 55 : 0);
+      });
+    }
+
+    function answerQuery(rawQ) {
+      const q = (rawQ || "").trim() || "Any deadlines for me?";
+      const low = q.toLowerCase();
+      let ms = "19 ms";
+      let ans = `Matched 2 relevant DDLs for ${personas[currentKey].profile.replace(/\.$/, "")}. Auto-hid faculty-only notices.`;
+      let days = "1";
+      let unit = "day";
+      let src = "Academic Affairs · Dec 28";
+      let title = "Undergraduate Innovation Credit";
+
+      if (low.includes("ai") || low.includes("seminar") || low.includes("career") || low.includes("intern") || low.includes("招聘") || low.includes("讲座")) {
+        ms = "21 ms";
+        ans = "Found 3 high-signal matches in CS & AI. Closest action: Spring AI Systems Internship track.";
+        days = "3";
+        unit = "days";
+        src = "BUPT Career · Dec 30";
+        title = "2027 Spring AI Systems Internship";
+      } else if (low.includes("shuttle") || low.includes("bus") || low.includes("班车")) {
+        ms = "16 ms";
+        ans = "Shahe ↔ Xitucheng winter timetable updated: last shuttle departs at 21:30 daily.";
+        days = "NEW";
+        unit = "info";
+        src = "BUPT Logistics · Today";
+        title = "Winter Break Shuttle Timetable";
+      }
+
+      if (qaMs) qaMs.textContent = ms;
+      if (qaText) qaText.textContent = ans;
+      if (hitDays) hitDays.innerHTML = `<strong>${days}</strong><span>${unit}</span>`;
+      if (hitSrc) hitSrc.textContent = src;
+      if (hitTitle) hitTitle.textContent = title;
+      if (islandLabel) islandLabel.textContent = `BGE · ${ms}`;
+      if (feedView) feedView.hidden = true;
+      if (qaView) qaView.hidden = false;
+      addTaskBtn?.classList.remove("is-added");
+      if (addTaskBtn) addTaskBtn.textContent = "+ Task";
+    }
+
+    function showSmartAlert(idx) {
+      const list = personas[currentKey].alerts;
+      const item = list[idx % list.length];
+      if (!banner) return;
+      banner.classList.remove("is-visible");
+      device.classList.add("is-alerting");
+      if (islandLabel) islandLabel.textContent = "Smart Alert";
+      later(() => {
+        if (notifBadge) notifBadge.textContent = item.badge;
+        if (notifTitle) notifTitle.textContent = item.title;
+        if (notifCopy) notifCopy.textContent = item.copy;
+        banner.classList.add("is-visible");
+      }, 140);
+      later(() => device.classList.remove("is-alerting"), 950);
+    }
+
+    function playStep(n, autoAdvance = true) {
+      clearTimers();
+      setStepUI(n);
+      banner?.classList.remove("is-visible");
+      kbd?.classList.remove("is-open");
+      askForm?.classList.remove("is-focused");
+
+      if (n === 1) {
+        // Step 01: Start on Home -> Cursor glides to top-right ✨ -> Tap -> Pulse Sheet rises!
+        device.classList.remove("is-sheet-open");
+        if (feedView) feedView.hidden = false;
+        if (qaView) qaView.hidden = true;
+        if (askInput) askInput.value = "";
+        if (islandLabel) islandLabel.textContent = "Today";
+        applyPersona("freshman", false);
+        showAllDropped = false;
+        droppedRow?.classList.remove("is-collapsed");
+        if (shieldToggle) shieldToggle.textContent = "Show all";
+
+        later(() => {
+          tapAt(homeSpark, 520, () => {
+            device.classList.add("is-sheet-open");
+            if (islandLabel) islandLabel.textContent = "BGE · 18ms";
+          });
+        }, 280);
+        if (autoAdvance && !paused) later(() => playStep(2, true), 3600);
+      } else if (n === 2) {
+        // Step 02: Inside Pulse -> Cursor taps Profile Pill -> Switches Persona -> Collapses irrelevant DDL + Shuffles Cards!
+        device.classList.add("is-sheet-open");
+        if (feedView) feedView.hidden = false;
+        if (qaView) qaView.hidden = true;
+        if (askInput) askInput.value = "";
+        showAllDropped = false;
+        droppedRow?.classList.remove("is-collapsed");
+        if (shieldToggle) shieldToggle.textContent = "Show all";
+        applyPersona("freshman", false);
+
+        later(() => {
+          tapAt(sheetPersona, 480, () => {
+            applyPersona("grad", true);
+            if (islandLabel) islandLabel.textContent = "BGE · 21ms";
+            later(() => droppedRow?.classList.add("is-collapsed"), 750);
+          });
+        }, 260);
+        if (autoAdvance && !paused) later(() => playStep(3, true), 4200);
+      } else if (n === 3) {
+        // Step 03: Tap Ask Input -> Keyboard slides up -> Real character-by-character typing -> Tap Send -> Tap + Task ✓!
+        device.classList.add("is-sheet-open");
+        if (feedView) feedView.hidden = false;
+        if (qaView) qaView.hidden = true;
+        if (askInput) askInput.value = "";
+
+        const phrase = currentKey === "grad" ? "AI seminars & internships" : "Any deadlines for me?";
+        later(() => {
+          tapAt(askInput, 420, () => {
+            askForm?.classList.add("is-focused");
+            kbd?.classList.add("is-open");
+            hideCursor();
+            let i = 0;
+            function typeNext() {
+              if (i <= phrase.length) {
+                if (askInput) askInput.value = phrase.slice(0, i);
+                const ch = (phrase[i - 1] || "").toUpperCase();
+                const k = kbdKeys.find((el) => el.textContent === ch);
+                if (k) {
+                  k.classList.add("is-hit");
+                  later(() => k.classList.remove("is-hit"), 110);
+                }
+                i += 1;
+                later(typeNext, 58);
+              } else {
+                tapAt(askSend, 260, () => {
+                  kbd?.classList.remove("is-open");
+                  askForm?.classList.remove("is-focused");
+                  answerQuery(phrase);
+                  later(() => {
+                    tapAt(addTaskBtn, 460, () => {
+                      addTaskBtn?.classList.add("is-added");
+                      if (addTaskBtn) addTaskBtn.textContent = "✓ Added";
+                      if (taskCountEl) taskCountEl.textContent = "3";
+                    });
+                  }, 320);
+                });
+              }
+            }
+            later(typeNext, 260);
+          });
+        }, 220);
+        if (autoAdvance && !paused) later(() => playStep(4, true), 5600);
+      } else {
+        // Step 04: Tap Bell -> Returns to Home -> Lively iOS Notification Banner drops smoothly from Dynamic Island!
+        device.classList.add("is-sheet-open");
+        later(() => {
+          tapAt(sheetBell, 420, () => {
+            hideCursor();
+            device.classList.remove("is-sheet-open");
+            later(() => showSmartAlert(alertIdx++), 320);
+          });
+        }, 200);
+        if (autoAdvance && !paused) later(() => playStep(1, true), 4500);
+      }
+    }
+
+    function pauseForUser() {
+      paused = true;
+      clearTimers();
+      hideCursor();
+      kbd?.classList.remove("is-open");
+      syncPlayBtn();
+    }
+
+    function syncPlayBtn() {
+      if (!playBtn) return;
+      playBtn.textContent = paused ? "Resume preview" : "Pause preview";
+      playBtn.setAttribute("aria-label", paused ? "Resume Byra Pulse preview" : "Pause Byra Pulse preview");
+    }
+
+    // Step buttons
+    stepBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = Number(btn.getAttribute("data-pulse-step"));
+        playStep(target, !paused);
+      });
+    });
+
+    // Direct hands-on interactions inside and beside the phone
+    homeSpark?.addEventListener("click", () => {
+      pauseForUser();
+      setStepUI(1);
+      device.classList.add("is-sheet-open");
+    });
+
+    sheetClose?.addEventListener("click", () => {
+      pauseForUser();
+      device.classList.remove("is-sheet-open");
+    });
+
+    sheetPersona?.addEventListener("click", () => {
+      pauseForUser();
+      setStepUI(2);
+      device.classList.add("is-sheet-open");
+      if (feedView) feedView.hidden = false;
+      if (qaView) qaView.hidden = true;
+      applyPersona(currentKey === "freshman" ? "grad" : "freshman", true);
+    });
+
+    personaBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pauseForUser();
+        setStepUI(2);
+        device.classList.add("is-sheet-open");
+        if (feedView) feedView.hidden = false;
+        if (qaView) qaView.hidden = true;
+        applyPersona(btn.getAttribute("data-pulse-persona"), true);
+      });
+    });
+
+    shieldToggle?.addEventListener("click", () => {
+      pauseForUser();
+      showAllDropped = !showAllDropped;
+      droppedRow?.classList.toggle("is-collapsed", !showAllDropped);
+      shieldToggle.textContent = showAllDropped ? "Hide" : "Show all";
+      if (shieldTitle) shieldTitle.textContent = showAllDropped ? "Showing all campus DDLs" : personas[currentKey].shieldTitle;
+    });
+
+    askInput?.addEventListener("focus", () => {
+      pauseForUser();
+      setStepUI(3);
+      device.classList.add("is-sheet-open");
+    });
+
+    askForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      pauseForUser();
+      setStepUI(3);
+      device.classList.add("is-sheet-open");
+      answerQuery(askInput?.value);
+    });
+
+    quickAskBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pauseForUser();
+        const q = btn.getAttribute("data-pulse-quick-ask") || "";
+        setStepUI(3);
+        device.classList.add("is-sheet-open");
+        if (askInput) askInput.value = q;
+        answerQuery(q);
+      });
+    });
+
+    addTaskBtn?.addEventListener("click", () => {
+      pauseForUser();
+      const added = addTaskBtn.classList.toggle("is-added");
+      addTaskBtn.textContent = added ? "✓ Added" : "+ Task";
+      if (taskCountEl) taskCountEl.textContent = added ? "3" : "2";
+    });
+
+    backFeedBtn?.addEventListener("click", () => {
+      pauseForUser();
+      if (feedView) feedView.hidden = false;
+      if (qaView) qaView.hidden = true;
+      if (askInput) askInput.value = "";
+    });
+
+    const triggerManualAlert = () => {
+      pauseForUser();
+      setStepUI(4);
+      device.classList.remove("is-sheet-open");
+      showSmartAlert(alertIdx++);
+    };
+    fireBtn?.addEventListener("click", triggerManualAlert);
+    sheetBell?.addEventListener("click", triggerManualAlert);
+
+    playBtn?.addEventListener("click", () => {
+      paused = !paused;
+      syncPlayBtn();
+      if (paused) { clearTimers(); hideCursor(); kbd?.classList.remove("is-open"); }
+      else playStep(step, true);
+    });
+
+    syncPlayBtn();
+    applyPersona("freshman", false);
+    if (reducedMotion) {
+      device.classList.add("is-sheet-open");
+    } else {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          playStep(1, true);
+          io.disconnect();
+        }
+      }, { threshold: 0.25 });
+      io.observe(device);
+    }
+  }
+
   initFluidBackdrop();
   initHeroPhone();
+  initPulseShowcase();
   initFeedDemo();
   initAcademicsDemo();
   initActionDemo();

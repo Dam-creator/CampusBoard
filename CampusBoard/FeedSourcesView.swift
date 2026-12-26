@@ -21,6 +21,7 @@ struct FeedSourcesView: View {
                     UpdateInstrumentCard()
                     actionRow
                     sourceDeckCard
+                    SmartAlertsSwitchCard()
                     PrivacySwitchCard()
                 }
                 .padding(.horizontal, 16)
@@ -50,15 +51,17 @@ struct FeedSourcesView: View {
 
     private var profileCard: some View {
         let college = prefs.primaryCollege.map { ChannelCatalog.channel($0).shortName } ?? "未选学院"
+        let subtitle = [profile.grade, college, profile.major].filter { !$0.isEmpty }.joined(separator: " · ")
         return Button { showProfileEditor = true } label: {
             HStack(spacing: 13) {
                 ProfileAvatarBadge(size: 46, onDark: scheme == .dark)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(profile.displayName)
                         .font(.system(size: 17, weight: .bold))
-                    Text(college)
+                    Text(subtitle)
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -378,6 +381,42 @@ private struct UpdateInstrumentCard: View {
     }
 }
 
+private struct SmartAlertsSwitchCard: View {
+    @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var alerts: CampusNotificationEngine
+    @EnvironmentObject private var intel: CampusIntelStore
+    @EnvironmentObject private var profile: UserProfileStore
+    @EnvironmentObject private var prefs: ChannelPreferences
+
+    var body: some View {
+        let colShort = prefs.primaryCollege.map { ChannelCatalog.channel($0).shortName } ?? ""
+        let label = [profile.grade, colShort, profile.major].filter { !$0.isEmpty }.joined(separator: " · ")
+        HStack(spacing: 10) {
+            Toggle("智脑提醒", isOn: Binding(
+                get: { alerts.enabled },
+                set: { wantOn in Task { _ = await alerts.setOptIn(wantOn) } }
+            ))
+            .font(.system(size: 14.5, weight: .semibold))
+            .tint(CampusPalette.ink(scheme))
+
+            if alerts.enabled {
+                Button {
+                    alerts.sendPreviewAlert(profileLabel: label.isEmpty ? "北邮同学" : label, topDDL: intel.snapshot?.deadlines.first)
+                } label: {
+                    Text("试发")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(CampusPalette.pillInk(scheme))
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(CampusPalette.pillFill(scheme), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .glassCard(14)
+        .task { await alerts.refreshAuthorization() }
+    }
+}
+
 private struct PrivacySwitchCard: View {
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var usage: UsageSettings
@@ -430,12 +469,16 @@ private struct ProfileEditorSheet: View {
     @EnvironmentObject private var usage: UsageSettings
     @EnvironmentObject private var academics: AcademicsStore
     @State private var draftName = ""
+    @State private var draftMajor = ""
     @State private var pickedPhoto: PhotosPickerItem?
+
+    private var colleges: [Channel] { ChannelCatalog.all.filter { $0.group == .college } }
+    private var selectedCollege: Channel { ChannelCatalog.channel(prefs.primaryCollege ?? "北邮信息与通信工程学院") }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 16) {
                     VStack(spacing: 14) {
                         PhotosPicker(selection: $pickedPhoto, matching: .images) {
                             ZStack(alignment: .bottomTrailing) {
@@ -474,8 +517,61 @@ private struct ProfileEditorSheet: View {
                         .padding(14)
                         .glassCard(0)
 
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("年级").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.secondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 7) {
+                                ForEach(UserProfileStore.grades, id: \.self) { g in
+                                    Button { profile.grade = profile.grade == g ? "" : g } label: {
+                                        CampusChip(text: g, active: profile.grade == g)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("学院").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.secondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 7) {
+                                ForEach(colleges) { col in
+                                    Button {
+                                        prefs.setPrimaryCollege(col)
+                                        let sug = UserProfileStore.suggestedMajors(for: col.shortName)
+                                        if !sug.contains(draftMajor) {
+                                            draftMajor = sug.first ?? ""
+                                        }
+                                    } label: {
+                                        CampusChip(text: col.shortName, active: selectedCollege.id == col.id)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("专业方向").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.secondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 7) {
+                                ForEach(UserProfileStore.suggestedMajors(for: selectedCollege.shortName), id: \.self) { m in
+                                    Button { draftMajor = m } label: {
+                                        CampusChip(text: m, active: draftMajor == m)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        TextField("专业方向（可手填）", text: $draftMajor)
+                            .font(.system(size: 14.5))
+                            .padding(12)
+                            .glassCard(0)
+                    }
+
                     Button {
                         profile.nickname = String(draftName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
+                        profile.major = String(draftMajor.trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
                         let loggedIn = academics.active && !academics.isDemoMode && !academics.userNo.isEmpty
                         profile.syncToServer(
                             collegeRaw: prefs.primaryCollege,
@@ -503,7 +599,10 @@ private struct ProfileEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
             }
-            .onAppear { draftName = profile.nickname }
+            .onAppear {
+                draftName = profile.nickname
+                draftMajor = profile.major
+            }
             .onChange(of: pickedPhoto) { _, item in
                 guard let item else { return }
                 Task {

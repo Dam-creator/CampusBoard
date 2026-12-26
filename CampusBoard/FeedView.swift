@@ -5,8 +5,13 @@ struct FeedView: View {
     @EnvironmentObject private var prefs: ChannelPreferences
     @EnvironmentObject private var academics: AcademicsStore
     @EnvironmentObject private var notice: ServiceNoticeStore
+    @EnvironmentObject private var intel: CampusIntelStore
+    @EnvironmentObject private var profile: UserProfileStore
+    @EnvironmentObject private var alerts: CampusNotificationEngine
+    @AppStorage("byra.feed.smartSort") private var smartSort = true
     @State private var filters = FeedFilters()
     @State private var sources = ProcessInfo.processInfo.arguments.contains("-preview-sources")
+    @State private var showAgent = false
     @State private var options = false
     @State private var searching = false
 
@@ -22,6 +27,8 @@ struct FeedView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 15) {
                         CampusHeader(title: "今日邮苑", eyebrow: "WEEK \(academics.currentWeek)") {
+                            Button { showAgent = true } label: { CampusRoundIcon(icon: "sparkles") }
+                                .accessibilityLabel("邮苑智脑")
                             Button {
                                 withAnimation(.snappy) { searching.toggle(); filters.query = "" }
                             } label: { CampusRoundIcon(icon: searching ? "xmark" : "magnifyingglass") }
@@ -62,7 +69,7 @@ struct FeedView: View {
                         HomeBento()
                         quickFilters.id("demo-feed-anchor")
                         if let message = store.message { Button(message) { sources = true }.font(.footnote) }
-                        FeedResults(filters: filters, channel: nil)
+                        FeedResults(filters: filters, channel: nil, smartSort: smartSort)
                     }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 26)
                 }
                 .onChange(of: store.entries.count) { _, count in
@@ -74,8 +81,22 @@ struct FeedView: View {
                     }
                 }
             }.campusRoot().scrollDismissesKeyboard(.interactively)
-            .refreshable { await store.refresh() }
+            .refreshable {
+                await store.refresh()
+                let colShort = prefs.primaryCollege.map { ChannelCatalog.channel($0).shortName } ?? ""
+                await intel.load(
+                    grade: profile.grade,
+                    college: colShort,
+                    major: profile.major,
+                    follows: Array(prefs.followedAccounts),
+                    force: true
+                )
+                if let snap = intel.snapshot {
+                    alerts.syncIntelAlerts(deadlines: snap.deadlines, alerts: snap.alerts ?? [])
+                }
+            }
             .sheet(isPresented: $sources) { FeedSourcesView() }
+            .sheet(isPresented: $showAgent) { ByraAgentView() }
             .sheet(isPresented: $options) {
                 NavigationStack {
                     Form {
@@ -104,10 +125,18 @@ struct FeedView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 7) {
                 Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     let query = filters.query
                     filters = FeedFilters()
                     filters.query = query
-                } label: { CampusChip(text: "全部", active: !filtered) }
+                    smartSort = true
+                } label: { CampusChip(text: "✦ 智能", active: !filtered && smartSort) }
+                Button {
+                    let query = filters.query
+                    filters = FeedFilters()
+                    filters.query = query
+                    smartSort = false
+                } label: { CampusChip(text: "最新", active: !filtered && !smartSort) }
                 if let primary = prefs.primaryCollege.map(ChannelCatalog.channel) {
                     Button {
                         filters.following = false
@@ -348,8 +377,10 @@ struct FeedResults: View {
     @EnvironmentObject private var store: FeedStore
     @EnvironmentObject private var prefs: ChannelPreferences
     @EnvironmentObject private var tasks: TaskStore
+    @EnvironmentObject private var intel: CampusIntelStore
     let filters: FeedFilters
     let channel: Channel?
+    var smartSort: Bool = false
     @State private var visible: [FeedEntry] = []
     @State private var pinned: String?
     @State private var revision = -1
@@ -359,10 +390,20 @@ struct FeedResults: View {
         let filters: FeedFilters
         let followed: Set<String>
         let primary: String?
+        let smartSort: Bool
+        let rankOrder: [String: Int]
     }
 
     var body: some View {
-        let request = Request(revision: store.revision, filters: filters, followed: prefs.followedAccounts, primary: prefs.primaryCollege)
+        let request = Request(
+            revision: store.revision,
+            filters: filters,
+            followed: prefs.followedAccounts,
+            primary: prefs.primaryCollege,
+            smartSort: smartSort && channel == nil,
+            rankOrder: (smartSort && channel == nil) ? intel.homeRankOrder : [:]
+        )
+        let smartActive = request.smartSort && filters == FeedFilters() && !request.rankOrder.isEmpty
         LazyVStack(alignment: .leading, spacing: 13) {
             if visible.isEmpty && (revision == -1 || (store.isLoading && store.entries.isEmpty)) {
                 ProgressView().frame(maxWidth: .infinity).padding()
@@ -371,13 +412,17 @@ struct FeedResults: View {
                     description: Text(filters.following && prefs.followedAccounts.isEmpty ? "先到频道页关注感兴趣的频道。" : "试试其他关键词或筛选条件。"))
             } else {
                 HStack {
-                    CampusEyebrow(text: channel?.shortName ?? (pinned != nil ? "我的学院 · 最新动态" : filters.newestFirst ? "校园 · 最新动态" : "校园 · 历史动态"))
+                    CampusEyebrow(text: channel?.shortName ?? (smartActive ? "智能优选" : pinned != nil ? "我的学院" : filters.newestFirst ? "校园动态" : "历史动态"))
                     Spacer()
                     Text("全部 \(visible.count) 篇").font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                 }.padding(.horizontal, 4).padding(.top, 2)
                 ForEach(visible) { entry in
                     NavigationLink { FeedDetailView(entry: entry) } label: {
-                        FeedRow(entry: entry, pinned: pinned == entry.id)
+                        FeedRow(
+                            entry: entry,
+                            pinned: pinned == entry.id,
+                            smartReason: smartActive ? intel.homeRankReason[entry.id] : nil
+                        )
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
@@ -398,7 +443,15 @@ struct FeedResults: View {
             }.value
             guard !Task.isCancelled else { return }
             var nextPinned: String? = nil
-            if channel == nil, filters == FeedFilters(), let primary = request.primary,
+            if request.smartSort, filters == FeedFilters(), !request.rankOrder.isEmpty {
+                let order = request.rankOrder
+                result.sort { a, b in
+                    let ra = order[a.id] ?? Int.max
+                    let rb = order[b.id] ?? Int.max
+                    if ra != rb { return ra < rb }
+                    return (a.date ?? .distantPast) > (b.date ?? .distantPast)
+                }
+            } else if channel == nil, filters == FeedFilters(), let primary = request.primary,
                let index = result.firstIndex(where: { $0.source == primary }) {
                 let item = result.remove(at: index)
                 result.insert(item, at: 0)
@@ -417,14 +470,20 @@ struct FeedResults: View {
 struct FeedRow: View {
     let entry: FeedEntry
     let pinned: Bool
+    var smartReason: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
                 Text(entry.channel.shortName)
                     .font(.system(size: 13.5, weight: .semibold))
+                let badgeText: String = {
+                    if let smartReason, !smartReason.isEmpty { return "✦ \(smartReason)" }
+                    if pinned { return "置顶" }
+                    return entry.credits.first?.rawValue ?? entry.topic?.rawValue ?? "动态"
+                }()
                 CampusChip(
-                    text: pinned ? "置顶" : entry.credits.first?.rawValue ?? entry.topic?.rawValue ?? "动态",
-                    active: pinned || !entry.credits.isEmpty,
+                    text: badgeText,
+                    active: smartReason != nil || pinned || !entry.credits.isEmpty,
                     small: true
                 ).fixedSize()
                 if let event = entry.events.first {

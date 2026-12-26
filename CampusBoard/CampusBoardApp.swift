@@ -11,9 +11,41 @@ extension Notification.Name {
 
 @MainActor final class UserProfileStore: ObservableObject {
     static let presetSymbols = ["sparkles", "cpu", "waveform.path.ecg", "globe.asia.australia", "book.closed", "moon.stars"]
+    static let grades = ["大一", "大二", "大三", "大四", "研一", "研二", "研三", "博士"]
+
+    static func suggestedMajors(for collegeShort: String) -> [String] {
+        switch collegeShort {
+        case "信通院": return ["通信工程", "信息工程", "电子信息科学与技术", "空间信息与数字技术"]
+        case "计算机院": return ["计算机科学与技术", "软件工程", "数据科学与大数据", "人工智能"]
+        case "人工智能": return ["人工智能", "智能医学工程", "信息工程", "自动化"]
+        case "电子院": return ["电子信息工程", "电子科学与技术", "光电信息", "电磁场与无线技术"]
+        case "网安院": return ["网络空间安全", "信息安全", "密码科学与技术"]
+        case "智自院": return ["机械工程", "机器人工程", "物流工程", "测控技术与仪器"]
+        case "集电院": return ["集成电路设计与集成系统", "微电子科学与工程"]
+        case "未来学院": return ["元班·信息科技", "计算机类实验班", "通信工程实验班"]
+        case "卓工院": return ["新一代电子信息技术", "人工智能工程", "网络安全工程"]
+        case "经管院": return ["大数据管理与应用", "金融科技", "电子商务", "工商管理"]
+        case "数院": return ["数学与应用数学", "信息与计算科学", "应用统计学"]
+        case "理院": return ["应用物理学", "材料科学与工程"]
+        case "数媒院": return ["数字媒体技术", "数字媒体艺术", "工业设计", "网络与新媒体"]
+        case "人文院": return ["法学", "英语", "汉语言文学", "传播学"]
+        case "马院": return ["马克思主义理论"]
+        case "国际学院", "国院青年": return ["电信工程及管理", "物联网工程", "智能科学与技术"]
+        case "海南学院": return ["信息工程", "数字媒体技术", "人工智能"]
+        case "光电院": return ["光电信息科学与工程", "光通信与光网络"]
+        case "世纪学院": return ["通信工程", "计算机科学与技术", "数字媒体艺术"]
+        default: return ["通信工程", "计算机科学与技术", "人工智能", "电子信息工程"]
+        }
+    }
 
     @Published var nickname: String {
         didSet { UserDefaults.standard.set(nickname, forKey: "byra.profile.nickname") }
+    }
+    @Published var grade: String {
+        didSet { UserDefaults.standard.set(grade, forKey: "byra.profile.grade") }
+    }
+    @Published var major: String {
+        didSet { UserDefaults.standard.set(major, forKey: "byra.profile.major") }
     }
     @Published var presetSymbol: String {
         didSet { UserDefaults.standard.set(presetSymbol, forKey: "byra.profile.symbol") }
@@ -28,10 +60,17 @@ extension Notification.Name {
         return trimmed.isEmpty ? "邮苑同学" : trimmed
     }
 
+    var identityLine: String {
+        let parts = [grade, major].filter { !$0.isEmpty }
+        return parts.isEmpty ? "BUPT · PASS" : parts.joined(separator: " · ")
+    }
+
     init() {
         let dir = URL.applicationSupportDirectory
         avatarURL = dir.appendingPathComponent("byra-profile-avatar.jpg")
         nickname = UserDefaults.standard.string(forKey: "byra.profile.nickname") ?? ""
+        grade = UserDefaults.standard.string(forKey: "byra.profile.grade") ?? ""
+        major = UserDefaults.standard.string(forKey: "byra.profile.major") ?? ""
         presetSymbol = UserDefaults.standard.string(forKey: "byra.profile.symbol") ?? "sparkles"
         profileID = InstallIdentity.deviceID()
         if let data = try? Data(contentsOf: avatarURL), let img = UIImage(data: data) {
@@ -40,14 +79,14 @@ extension Notification.Name {
     }
 
     private struct ProfileSyncBody: Encodable {
-        let device_id, profile_id, nickname, avatar_symbol, avatar_b64, platform, device_model, version, college, registered_day: String
+        let device_id, profile_id, nickname, grade, major, avatar_symbol, avatar_b64, platform, device_model, version, college, registered_day: String
         let legacy_monthly: String?
         let academics_logged_in: Bool
     }
 
     func syncToServer(collegeRaw: String? = nil, academicsLoggedIn: Bool = false, legacyMonthly: String? = nil, enabled: Bool = true) {
         guard enabled, !UsageSettings.isSimulatedEnvironment else { return }
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.6.1"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.7.0"
         let collegeKey = collegeRaw ?? UserDefaults.standard.string(forKey: "primaryCollege")
         let collegeLabel = collegeKey.map { ChannelCatalog.channel($0).shortName } ?? "未设置"
         let regDay = InstallIdentity.firstInstallDay()
@@ -63,6 +102,8 @@ extension Notification.Name {
             device_id: profileID,
             profile_id: profileID,
             nickname: displayName,
+            grade: grade,
+            major: major,
             avatar_symbol: presetSymbol,
             avatar_b64: thumbB64,
             platform: "ios",
@@ -160,9 +201,11 @@ private struct WelcomeSession: Identifiable {
 @main
 struct CampusBoardApp: App {
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("welcome.v261.seen") private var seenWelcome = false
+    @AppStorage("welcome.v270.seen") private var seenWelcome = false
     @StateObject private var updates = ReleaseReminder()
     @StateObject private var notice = ServiceNoticeStore()
+    @StateObject private var intel = CampusIntelStore()
+    @StateObject private var alerts = CampusNotificationEngine()
     @StateObject private var usage = UsageSettings()
     @StateObject private var profile = UserProfileStore()
     @StateObject private var feed = FeedStore()
@@ -175,6 +218,8 @@ struct CampusBoardApp: App {
     @State private var greetingToast: String?
     #if DEBUG
     @State private var showPreviewSources = false
+    @State private var previewAgentTab: Int?
+    @State private var previewAgentQuery: String?
     #endif
     private static let demo = ProcessInfo.processInfo.arguments.contains("-demo-academics")
     private var isAcademicsLoggedIn: Bool { academics.active && !academics.isDemoMode && !academics.userNo.isEmpty }
@@ -201,6 +246,8 @@ struct CampusBoardApp: App {
                 }
                 .environmentObject(usage)
                 .environmentObject(notice)
+                .environmentObject(intel)
+                .environmentObject(alerts)
                 .environmentObject(profile)
                 .modifier(ReleaseNotice(reminder: updates))
                 .environmentObject(feed).environmentObject(channels).environmentObject(academics)
@@ -208,7 +255,11 @@ struct CampusBoardApp: App {
                 .environment(\.locale, Locale(identifier: "zh_CN"))
                 .tint(.primary)
 
-                if let toast = greetingToast {
+                if let toastPayload = alerts.liveToast {
+                    LiveAlertToastBanner(payload: toastPayload) { alerts.dismissToast() }
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .zIndex(100)
+                } else if let toast = greetingToast {
                     HStack(spacing: 8) {
                         ProfileAvatarBadge(size: 20, onDark: true).environmentObject(profile)
                         Text(toast).font(.caption.weight(.semibold))
@@ -238,6 +289,7 @@ struct CampusBoardApp: App {
                         enabled: usage.enabled
                     )
                     Task { await usage.foreground(force: true, academicsLoggedIn: loggedIn) }
+                    Task { await refreshIntelligence(force: true) }
                     triggerGreetingToast()
                 }
                 .environmentObject(profile)
@@ -251,6 +303,17 @@ struct CampusBoardApp: App {
                     .environmentObject(channels)
                     .environmentObject(usage)
                     .environmentObject(academics)
+                    .environmentObject(alerts)
+                    .environmentObject(intel)
+            }
+            .sheet(isPresented: Binding(get: { previewAgentTab != nil }, set: { if !$0 { previewAgentTab = nil } })) {
+                ByraAgentView(initialTab: previewAgentTab ?? 0, initialQuery: previewAgentQuery)
+                    .environmentObject(intel)
+                    .environmentObject(feed)
+                    .environmentObject(channels)
+                    .environmentObject(profile)
+                    .environmentObject(tasks)
+                    .environmentObject(alerts)
             }
             #endif
             .onReceive(NotificationCenter.default.publisher(for: .byraReplayWelcome)) { _ in
@@ -264,6 +327,16 @@ struct CampusBoardApp: App {
             }
             .onChange(of: channels.primaryCollege) { _, _ in
                 syncIdentityState()
+                Task { await refreshIntelligence(force: true) }
+            }
+            .onChange(of: profile.grade) { _, _ in
+                Task { await refreshIntelligence(force: true) }
+            }
+            .onChange(of: profile.major) { _, _ in
+                Task { await refreshIntelligence(force: true) }
+            }
+            .onChange(of: notice.current) { _, incoming in
+                if let incoming { alerts.notifyBroadcastIfNeeded(incoming) }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
@@ -273,6 +346,17 @@ struct CampusBoardApp: App {
             }
             .task {
                 let args = ProcessInfo.processInfo.arguments
+                #if DEBUG
+                if let pIdx = args.firstIndex(of: "-preview-profile"), pIdx + 1 < args.count {
+                    let parts = args[pIdx + 1].split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+                    if parts.count >= 3 {
+                        profile.grade = parts[0]
+                        if !parts[1].isEmpty { channels.setPrimaryCollege(ChannelCatalog.channel(parts[1])) }
+                        profile.major = parts[2]
+                        if parts.count >= 4, !parts[3].isEmpty { profile.nickname = parts[3] }
+                    }
+                }
+                #endif
                 if let idx = args.firstIndex(of: "-preview-welcome"), idx + 1 < args.count, let act = Int(args[idx + 1]) {
                     welcomeSession = WelcomeSession(startAct: act)
                     return
@@ -282,6 +366,24 @@ struct CampusBoardApp: App {
                     seenWelcome = true
                     await feed.load()
                     showPreviewSources = true
+                    return
+                }
+                if let idx = args.firstIndex(of: "-preview-agent"), idx + 1 < args.count, let tab = Int(args[idx + 1]) {
+                    seenWelcome = true
+                    if let qIdx = args.firstIndex(of: "-preview-agent-ask"), qIdx + 1 < args.count {
+                        previewAgentQuery = args[qIdx + 1]
+                    }
+                    await refreshIntelligence(force: true)
+                    previewAgentTab = tab
+                    return
+                }
+                if args.contains("-preview-alert-toast") {
+                    seenWelcome = true
+                    await feed.load()
+                    await refreshIntelligence(force: true)
+                    let colShort = channels.primaryCollege.map { ChannelCatalog.channel($0).shortName } ?? ""
+                    let lbl = [profile.grade, colShort, profile.major].filter { !$0.isEmpty }.joined(separator: " · ")
+                    alerts.sendPreviewAlert(profileLabel: lbl, topDDL: intel.snapshot?.deadlines.first)
                     return
                 }
                 #endif
@@ -338,11 +440,31 @@ struct CampusBoardApp: App {
         )
     }
 
+    private func refreshIntelligence(force: Bool = false) async {
+        let colShort = channels.primaryCollege.map { ChannelCatalog.channel($0).shortName } ?? ""
+        await intel.load(
+            grade: profile.grade,
+            college: colShort,
+            major: profile.major,
+            follows: Array(channels.followedAccounts),
+            force: force
+        )
+        if let snap = intel.snapshot {
+            alerts.syncIntelAlerts(deadlines: snap.deadlines, alerts: snap.alerts ?? [])
+        }
+    }
+
     private func checkServices() {
         guard !Self.demo else { return }
         let loggedIn = isAcademicsLoggedIn
         Task { await updates.foreground() }
-        Task { await notice.foreground() }
+        Task {
+            await notice.foreground()
+            if let incoming = notice.current {
+                alerts.notifyBroadcastIfNeeded(incoming)
+            }
+        }
+        Task { await refreshIntelligence(force: false) }
         Task { await usage.foreground(academicsLoggedIn: loggedIn) }
         profile.syncToServer(
             collegeRaw: channels.primaryCollege,
@@ -651,19 +773,49 @@ private struct ByraWelcomeCinema: View {
                     .animation(.easeOut(duration: 0.2), value: nameFocused)
             }
             .padding(.top, 4)
+
+            // Crisp single-row grade stage selector for smart sorting & DDL filtering
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(UserProfileStore.grades, id: \.self) { g in
+                        let active = profile.grade == g
+                        Button {
+                            haptic(.light)
+                            profile.grade = active ? "" : g
+                        } label: {
+                            Text(g)
+                                .font(.system(size: 13, weight: active ? .bold : .medium))
+                                .foregroundStyle(active ? Color(white: 0.08) : .white.opacity(0.76))
+                                .padding(.horizontal, 14).padding(.vertical, 8)
+                                .background(active ? Color.white : Color.white.opacity(0.09), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 24)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture { nameFocused = false }
     }
 
-    // MARK: Act 2 · Real Animated Miniature Interactive Walkthrough (Website-Caliber Kinetic Demo)
+    // MARK: Act 2 · Real Animated Miniature Interactive Walkthrough (Spotlight ✨ Entry -> Agent -> Notes -> Tab)
     private var actTwoLiveWalkthrough: some View {
         VStack(spacing: 22) {
-            Text(demoBeat == 0 ? "全校动态 · 一点加待办" : demoBeat == 1 ? "点课表 · 拍板书入册" : "五栏液态 · 丝滑直达")
-                .font(.system(size: 25, weight: .bold))
-                .foregroundStyle(.white)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: demoBeat)
+            Group {
+                if demoBeat == 0 {
+                    HStack(spacing: 6) {
+                        Text("点右上角")
+                        Image(systemName: "sparkles").font(.system(size: 20, weight: .semibold))
+                        Text("开启智脑")
+                    }
+                } else {
+                    Text(demoBeat == 1 ? "点课表 · 拍板书入册" : "五栏液态 · 丝滑直达")
+                }
+            }
+            .font(.system(size: 25, weight: .bold))
+            .foregroundStyle(.white)
+            .animation(.snappy, value: demoBeat)
 
             // Sleek miniature iPhone glass frame playing live kinetic choreography
             MiniaturePhoneStage(beat: demoBeat) {
@@ -676,8 +828,8 @@ private struct ByraWelcomeCinema: View {
 
             // Crisp 3-pill beat switcher
             HStack(spacing: 8) {
-                ForEach(["全校动态", "课表笔记", "液态导航"].indices, id: \.self) { i in
-                    let titles = ["全校动态", "课表笔记", "液态导航"]
+                ForEach(["邮苑智脑", "课表笔记", "液态导航"].indices, id: \.self) { i in
+                    let titles = ["邮苑智脑", "课表笔记", "液态导航"]
                     let active = demoBeat == i
                     Button {
                         haptic(.light)
@@ -746,30 +898,64 @@ private struct ByraWelcomeCinema: View {
             )
 
             // Single-row college selector — each tap spins the 3D metallic card and engraves the college
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(colleges) { col in
-                        let active = selectedCollege.id == col.id
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            prefs.setPrimaryCollege(col)
-                            withAnimation(.spring(response: 0.65, dampingFraction: 0.72)) {
-                                passSpinY += 360
+            VStack(spacing: 10) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(colleges) { col in
+                            let active = selectedCollege.id == col.id
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                prefs.setPrimaryCollege(col)
+                                let majors = UserProfileStore.suggestedMajors(for: col.shortName)
+                                if !majors.contains(profile.major) {
+                                    profile.major = majors.first ?? ""
+                                }
+                                withAnimation(.spring(response: 0.65, dampingFraction: 0.72)) {
+                                    passSpinY += 360
+                                }
+                            } label: {
+                                Text(col.shortName)
+                                    .font(.system(size: 13, weight: active ? .bold : .medium))
+                                    .foregroundStyle(active ? Color(white: 0.08) : .white.opacity(0.75))
+                                    .padding(.horizontal, 13).padding(.vertical, 8)
+                                    .background(active ? Color.white : Color.white.opacity(0.09), in: Capsule())
                             }
-                        } label: {
-                            Text(col.shortName)
-                                .font(.system(size: 13, weight: active ? .bold : .medium))
-                                .foregroundStyle(active ? Color(white: 0.08) : .white.opacity(0.75))
-                                .padding(.horizontal, 13).padding(.vertical, 8)
-                                .background(active ? Color.white : Color.white.opacity(0.09), in: Capsule())
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, 22)
                 }
-                .padding(.horizontal, 22)
+
+                // Matching major / direction rail for college-aware neural ranking
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(UserProfileStore.suggestedMajors(for: selectedCollege.shortName), id: \.self) { m in
+                            let active = profile.major == m
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                profile.major = active ? "" : m
+                                withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {
+                                    passTiltX = active ? 0 : 8
+                                }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                                    withAnimation(.spring(response: 0.5, dampingFraction: 0.75)) { passTiltX = 0 }
+                                }
+                            } label: {
+                                Text(m)
+                                    .font(.system(size: 12, weight: active ? .bold : .medium))
+                                    .foregroundStyle(active ? Color(white: 0.08) : .white.opacity(0.65))
+                                    .padding(.horizontal, 12).padding(.vertical, 6.5)
+                                    .background(active ? Color.white.opacity(0.92) : Color.white.opacity(0.06), in: Capsule())
+                                    .overlay { Capsule().strokeBorder(.white.opacity(active ? 0 : 0.14), lineWidth: 0.6) }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 22)
+                }
             }
 
-            Text("轻点翻转材质 · 上滑通行证进入")
+            Text("轻点翻转 · 上滑进入")
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.42))
         }
@@ -906,42 +1092,153 @@ private struct MiniaturePhoneStage: View {
     }
 
     private func miniFeedAnimation(p: Double) -> some View {
-        let tapped = p > 0.52 && p < 0.88
-        let scrollOffset = CGFloat(sin(p * .pi) * -22)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("今日邮苑").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
-                Spacer()
-                Text("33 频道").font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
-            }
-            .padding(.top, 2)
+        let tapped = p > 0.25 && p < 0.42
+        let sheetOpen = p >= 0.42
+        let added = p > 0.72
+        let ringScale = 1.0 + (p * 3.0).truncatingRemainder(dividingBy: 1.0) * 0.9
+        let ringAlpha = max(0, 1.0 - (p * 3.0).truncatingRemainder(dividingBy: 1.0)) * 0.75
 
-            ZStack(alignment: .top) {
-                VStack(spacing: 8) {
-                    miniNoticeRow(tag: "信通院", title: "前沿通信学术论坛报名", accent: true, added: tapped)
-                    miniNoticeRow(tag: "教务部", title: "期末考试安排与考场查询", accent: false, added: false)
-                    miniNoticeRow(tag: "未来学院", title: "创新实践学分认定通知", accent: false, added: false)
-                    miniNoticeRow(tag: "计算机院", title: "实验室开放日暨招新宣讲", accent: false, added: false)
-                }
-                .offset(y: scrollOffset)
+        return ZStack(alignment: .top) {
+            // Miniature Home Screen highlighting the top-right ✨ icon
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 5) {
+                    Text("今日邮苑")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    // Spotlighted ✨ button (exact position as real Homepage!)
+                    ZStack {
+                        if !sheetOpen {
+                            Circle()
+                                .stroke(.white.opacity(ringAlpha), lineWidth: 1.4)
+                                .frame(width: 24, height: 24)
+                                .scaleEffect(ringScale)
+                        }
+                        Circle()
+                            .fill(sheetOpen ? Color.white.opacity(0.14) : Color.white)
+                            .frame(width: 24, height: 24)
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(sheetOpen ? .white : Color(white: 0.08))
+                    }
+                    .scaleEffect(tapped ? 0.86 : 1.0)
 
-                // Animated touch cursor tapping "+ 待办"
-                if p > 0.32 && p < 0.72 {
-                    Circle()
-                        .fill(.white.opacity(0.28))
-                        .overlay { Circle().strokeBorder(.white.opacity(0.85), lineWidth: 1.2) }
-                        .frame(width: tapped ? 26 : 18, height: tapped ? 26 : 18)
-                        .offset(x: 82, y: 12 + scrollOffset)
+                    ForEach(["magnifyingglass", "icloud"], id: \.self) { ico in
+                        Image(systemName: ico)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.45))
+                            .frame(width: 22, height: 22)
+                            .background(.white.opacity(0.08), in: Circle())
+                    }
                 }
+                .padding(.top, 2)
+
+                // Clean callout pointer targeting top-right ✨ before sheet opens
+                if !sheetOpen {
+                    HStack {
+                        Spacer()
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text("点这里开智脑")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .foregroundStyle(Color(white: 0.08))
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(.white, in: Capsule())
+                        .shadow(color: .white.opacity(0.28), radius: 10)
+                        .padding(.trailing, 34)
+                    }
+                    .transition(.opacity)
+                }
+
+                // Miniature Bento + Smart Sorted Feed preview
+                HStack(spacing: 7) {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(.white.opacity(0.11))
+                        .frame(height: 68)
+                        .overlay(alignment: .topLeading) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("通信原理").font(.system(size: 10.5, weight: .bold)).foregroundStyle(.white)
+                                Text("教三 · 305").font(.system(size: 8.5)).foregroundStyle(.white.opacity(0.55))
+                            }
+                            .padding(8)
+                        }
+                    VStack(spacing: 7) {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.07)).frame(height: 30)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.07)).frame(height: 30)
+                    }
+                }
+
+                HStack(spacing: 5) {
+                    Text("✦ 智能")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(Color(white: 0.08))
+                        .padding(.horizontal, 8).padding(.vertical, 3.5)
+                        .background(.white, in: Capsule())
+                    Text("最新")
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .padding(.horizontal, 8).padding(.vertical, 3.5)
+                        .background(.white.opacity(0.08), in: Capsule())
+                }
+
+                miniNoticeRow(tag: "✦ 信通院", title: "前沿通信论坛报名", accent: true, added: false)
+                miniNoticeRow(tag: "✦ 专业匹配", title: "创新实践学分申报", accent: false, added: false)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .clipped()
-            .mask {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 10)
-                    Color.black
+            .opacity(sheetOpen ? 0.22 : 1.0)
+
+            // Animated touch cursor landing directly on top-right ✨ icon
+            if p > 0.14 && p < 0.42 {
+                Circle()
+                    .fill(.white.opacity(0.32))
+                    .overlay { Circle().strokeBorder(.white, lineWidth: 1.3) }
+                    .frame(width: tapped ? 26 : 18, height: tapped ? 26 : 18)
+                    .offset(x: 45, y: 2)
+            }
+
+            // Miniature 邮苑智脑 Sheet sliding up smoothly after tapping ✨
+            if sheetOpen {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Image(systemName: "sparkles").font(.system(size: 10, weight: .bold))
+                        Text("邮苑智脑").font(.system(size: 12.5, weight: .bold))
+                        Spacer()
+                        Text("已滤无关").font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(Color(white: 0.08))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(.white, in: Capsule())
+                    }
+                    .foregroundStyle(.white)
+
+                    // Mini Ask Bar + Direct Answer
+                    HStack(spacing: 5) {
+                        Text("近期截止事项")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.9))
+                        Spacer()
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(Color(white: 0.08))
+                            .frame(width: 17, height: 17)
+                            .background(.white, in: Circle())
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 6)
+                    .background(.white.opacity(0.10), in: Capsule())
+
+                    // Filtered Actionable DDL Card -> One-tap Task check
+                    miniNoticeRow(tag: "今天截止", title: "创新学分材料提交", accent: true, added: added)
+                    miniNoticeRow(tag: "3 天后", title: "本院开放日报名", accent: false, added: false)
                 }
+                .padding(11)
+                .background(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(Color(white: 0.11))
+                        .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 0.9) }
+                        .shadow(color: .black.opacity(0.6), radius: 18, y: 8)
+                )
+                .padding(.top, 38)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -1223,10 +1520,11 @@ private struct MachinedMetallicPassCard: View {
                             Text(profile.displayName)
                                 .font(.system(size: 19, weight: .bold))
                                 .foregroundStyle(ink)
-                            Text("BUPT · PASS")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .tracking(1.6)
+                            Text(profile.identityLine)
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .tracking(0.8)
                                 .foregroundStyle(sub)
+                                .lineLimit(1)
                         }
                         Spacer()
                         ByraVectorMark()
