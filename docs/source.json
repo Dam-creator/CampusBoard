@@ -1,22 +1,32 @@
 {
-  "name": "CampusBoard",
+  "name": "Byra",
   "identifier": "dev.johndan.campusboard.source",
-  "subtitle": "Native BUPT Campus Feed & Direct Academic Client for iOS",
-  "description": "Open-source SwiftUI iOS client for BUPT: 37 organized college and university channels, dual-source ETag delta sync, and direct AES-128 encrypted academic sync (timetable, exams, GPA).",
+  "subtitle": "Byra — Native BUPT Campus, Timetable & Course Notebooks for iOS",
+  "description": "Byra (formerly CampusBoard): Open-source SwiftUI iOS client for BUPT with 37 organized channels, direct AES-128 encrypted academic sync, and two-way iPhone Photos course notebooks.",
   "iconURL": "https://dam-creator.github.io/CampusBoard/assets/icon.png",
   "tintColor": "#141416",
   "apiVersion": "v2",
   "apps": [
     {
-      "name": "校园信息台",
+      "name": "Byra",
       "bundleIdentifier": "dev.johndan.campusboard",
-      "developerName": "CampusBoard",
+      "developerName": "Byra",
       "subtitle": "BUPT channels, direct timetable, exams & GPA",
       "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Pure Machined Titanium Light & Smoked Titanium Dark dual-mode UI, High-Density Bento Home, 37 official university & college channels with ETag delta sync, and direct AES-128 encrypted academic sync (zero third-party relay).",
       "iconURL": "https://dam-creator.github.io/CampusBoard/assets/icon.png",
       "tintColor": "#141416",
       "category": "education",
       "versions": [
+        {
+          "version": "2.3.0",
+          "buildVersion": "10",
+          "date": "2026-12-26T03:06:01Z",
+          "localizedDescription": "CampusBoard 2.3.0 sorts Course Notebooks by total class and homework photos by default, most to fewest. Long-press and drag any course card to save a custom order. Switch back to automatic sorting anytime. Each course combines 课堂笔记, 作业 and 随心记, with two-way sync between course albums and iPhone Photos. Choose your primary college in My College.",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.3.0.ipa",
+          "size": 2425946,
+          "sha256": "84ee3e7caf82bf46ae6a4e29dbdb80bdbdd079572547ed931a2a91fe858b3bd7",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "2.2.0",
           "buildVersion": "9",
@@ -66,10 +76,10 @@
   ],
   "news": [
     {
-      "title": "CampusBoard 2.2.0 Released",
-      "identifier": "release-2.2.0-9",
-      "caption": "Course Notebooks with two-way Photos album sync, remembered class-date grouping, and 1-tap My College selector.",
-      "date": "2026-12-26T02:17:57Z",
+      "title": "Byra 2.3.0 Released",
+      "identifier": "release-2.3.0-10",
+      "caption": "In 2.3.0, three-in-one Course Notebooks default to most photos first. Long-press and drag any card to save your order. Sync albums both ways with Photos and choose your primary college.",
+      "date": "2026-12-26T03:06:01Z",
       "tintColor": "#1C1E24",
       "notify": true,
       "url": "https://dam-creator.github.io/CampusBoard/#updates"

@@ -160,9 +160,6 @@ struct AcademicsView: View {
             }
             .onAppear {
                 if store.active { showsPortalServices = false }
-                if weekCourses.contains(where: { $0.day >= 6 }) {
-                    showFullWeek = true
-                }
                 consumeRequestedTab()
             }
             .onChange(of: requestedTab) { _, _ in
@@ -191,9 +188,7 @@ struct AcademicsView: View {
     // MARK: - Header
 
     private var header: some View {
-        let eyebrow = store.active
-            ? "WEEK \(store.week) · \(store.weekRangeText(store.week))"
-            : "DIRECT · JWGLWEIXIN"
+        let eyebrow: String? = store.active ? "WEEK \(store.week)" : nil
         return CampusHeader(title: "教务", eyebrow: eyebrow) {
             if store.active && tab == .timetable {
                 Button {
@@ -928,8 +923,26 @@ private struct TimetableGridView: View {
         max(10, courses.map { max($0.last, inferredStart($0) + 1) }.max() ?? 10)
     }
     private let rowHeight: CGFloat = 36
-    private let axisWidth: CGFloat = 25
+    private let axisWidth: CGFloat = 35
     private let labels = ["一", "二", "三", "四", "五", "六", "日"]
+
+    private static let buptPeriodStartTimes: [Int: String] = [
+        1: "08:00", 2: "08:50", 3: "09:50", 4: "10:40",
+        5: "13:00", 6: "13:50", 7: "14:50", 8: "15:40",
+        9: "18:30", 10: "19:20", 11: "20:10", 12: "21:00",
+        13: "21:45", 14: "22:30"
+    ]
+
+    private var periodStartTimes: [Int: String] {
+        var map = Self.buptPeriodStartTimes
+        for course in courses {
+            if course.first > 0, !course.start.isEmpty {
+                let hhmm = String(course.start.prefix(5))
+                if hhmm.contains(":") { map[course.first] = hhmm }
+            }
+        }
+        return map
+    }
 
     private func dayNumberText(for date: Date) -> String {
         let dayNum = CampusTime.calendar.component(.day, from: date)
@@ -952,16 +965,11 @@ private struct TimetableGridView: View {
     var body: some View {
         VStack(spacing: 7) {
             HStack(spacing: 4) {
-                VStack(spacing: 1) {
-                    Text(monthLabel)
-                        .font(.system(size: 10.5, weight: .bold).monospacedDigit())
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                    Text("节")
-                        .font(.system(size: 8.5))
-                        .foregroundStyle(.secondary)
-                }
-                .frame(width: axisWidth)
+                Text(monthLabel)
+                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: axisWidth)
 
                 ForEach(days, id: \.self) { day in
                     let todayFlag = isToday(day)
@@ -983,12 +991,22 @@ private struct TimetableGridView: View {
             }
 
             HStack(alignment: .top, spacing: 4) {
+                let starts = periodStartTimes
                 VStack(spacing: 0) {
                     ForEach(1...maxPeriods, id: \.self) { period in
-                        Text("\(period)")
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .frame(width: axisWidth, height: rowHeight)
+                        VStack(spacing: 1) {
+                            Text("\(period)")
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(.primary.opacity(0.75))
+                            if let time = starts[period] {
+                                Text(time)
+                                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(.secondary.opacity(0.78))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                        }
+                        .frame(width: axisWidth, height: rowHeight)
                     }
                 }
 
@@ -1031,15 +1049,17 @@ private struct TimetableGridView: View {
                 Button { onTap(course) } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(course.name)
-                            .font(.system(size: days.count > 5 ? 10.5 : 12, weight: .bold))
+                            .font(.system(size: days.count > 5 ? 10 : 11.5, weight: .bold))
                             .lineLimit(span >= 2 ? 3 : 2)
+                            .minimumScaleFactor(0.85)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
                         if !course.location.isEmpty {
                             Text(course.location)
-                                .font(.system(size: days.count > 5 ? 9 : 10.5))
+                                .font(.system(size: days.count > 5 ? 8.5 : 10))
                                 .opacity(0.75)
-                                .lineLimit(2)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                     }
                     .padding(.horizontal, days.count > 5 ? 4 : 6)

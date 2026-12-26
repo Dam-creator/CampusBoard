@@ -5,6 +5,8 @@ import UIKit
 @MainActor
 final class CourseNotebookStore: ObservableObject {
     @Published private(set) var customCourses: [CourseEntryMeta] = []
+    @Published private(set) var sortMode: CourseSortMode = .photoCount
+    @Published private(set) var customCourseOrder: [String] = []
     @Published private(set) var photos: [CoursePhotoRecord] = []
     @Published private(set) var notes: [CourseFreeNote] = []
     @Published private(set) var albumIdentifiers: [String: String] = [:]
@@ -27,6 +29,8 @@ final class CourseNotebookStore: ObservableObject {
         let notes: [CourseFreeNote]
         let albumIdentifiers: [String: String]
         let courseNames: [String: String]?
+        let sortMode: CourseSortMode?
+        let customCourseOrder: [String]?
     }
 
     init() {
@@ -40,6 +44,8 @@ final class CourseNotebookStore: ObservableObject {
             notes = saved.notes
             albumIdentifiers = saved.albumIdentifiers
             courseNames = saved.courseNames ?? [:]
+            sortMode = saved.sortMode ?? .photoCount
+            customCourseOrder = saved.customCourseOrder ?? []
         } catch CocoaError.fileReadNoSuchFile {
             // First launch.
         } catch {
@@ -72,7 +78,8 @@ final class CourseNotebookStore: ObservableObject {
         }
         do {
             let saved = Saved(customCourses: customCourses, photos: photos, notes: notes,
-                              albumIdentifiers: albumIdentifiers, courseNames: courseNames)
+                              albumIdentifiers: albumIdentifiers, courseNames: courseNames,
+                              sortMode: sortMode, customCourseOrder: customCourseOrder)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(saved).write(to: file, options: .atomic)
         } catch {
@@ -90,6 +97,24 @@ final class CourseNotebookStore: ObservableObject {
 
     func albumKey(courseKey: String, kind: CoursePhotoKind) -> String {
         "\(courseKey)|\(kind.rawValue)"
+    }
+
+    func setSortMode(_ mode: CourseSortMode) {
+        guard mode != sortMode else { return }
+        sortMode = mode
+        persist()
+    }
+
+    func moveCourse(draggedId: String, to targetId: String, currentOrder: [String]) {
+        guard draggedId != targetId,
+              let fromIndex = currentOrder.firstIndex(of: draggedId),
+              let toIndex = currentOrder.firstIndex(of: targetId) else { return }
+        var order = currentOrder
+        order.remove(at: fromIndex)
+        order.insert(draggedId, at: toIndex)
+        customCourseOrder = order
+        if sortMode != .manual { sortMode = .manual }
+        persist()
     }
 
     func allCourses(merging academics: AcademicsStore) -> [CourseEntryMeta] {
@@ -113,24 +138,41 @@ final class CourseNotebookStore: ObservableObject {
         curriculumNames = entries.mapValues(\.name)
         for course in customCourses { merge(course) }
 
+        var photoTotals: [String: Int] = [:]
+        var noteTotals: [String: Int] = [:]
         var activity: [String: Date] = [:]
         for photo in photos {
+            photoTotals[photo.courseKey, default: 0] += 1
             activity[photo.courseKey] = max(activity[photo.courseKey] ?? .distantPast, photo.capturedAt)
         }
         for note in notes {
+            noteTotals[note.courseKey, default: 0] += 1
             activity[note.courseKey] = max(activity[note.courseKey] ?? .distantPast, note.updatedAt)
         }
         for key in activity.keys where entries[key] == nil {
             entries[key] = CourseEntryMeta(id: key, name: courseNames[key] ?? key, teacher: "",
                                            location: "", credit: "", isCustom: false)
         }
-        return entries.values.sorted {
-            let lhs = activity[$0.id] ?? .distantPast
-            let rhs = activity[$1.id] ?? .distantPast
-            if lhs != rhs { return lhs > rhs }
-            let order = $0.name.localizedStandardCompare($1.name)
-            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        func byPhotoCountDesc(_ lhs: CourseEntryMeta, _ rhs: CourseEntryMeta) -> Bool {
+            let lhsPhotos = photoTotals[lhs.id, default: 0]
+            let rhsPhotos = photoTotals[rhs.id, default: 0]
+            if lhsPhotos != rhsPhotos { return lhsPhotos > rhsPhotos }
+            let lhsNotes = noteTotals[lhs.id, default: 0]
+            let rhsNotes = noteTotals[rhs.id, default: 0]
+            if lhsNotes != rhsNotes { return lhsNotes > rhsNotes }
+            let lhsDate = activity[lhs.id] ?? .distantPast
+            let rhsDate = activity[rhs.id] ?? .distantPast
+            if lhsDate != rhsDate { return lhsDate > rhsDate }
+            let order = lhs.name.localizedStandardCompare(rhs.name)
+            return order == .orderedSame ? lhs.id < rhs.id : order == .orderedAscending
         }
+
+        guard sortMode == .manual, !customCourseOrder.isEmpty else {
+            return entries.values.sorted(by: byPhotoCountDesc)
+        }
+        // Keep saved positions, then sort only courses added since the last drag.
+        let ordered = customCourseOrder.compactMap { entries.removeValue(forKey: $0) }
+        return ordered + entries.values.sorted(by: byPhotoCountDesc)
     }
 
     @discardableResult
@@ -150,6 +192,9 @@ final class CourseNotebookStore: ObservableObject {
 
     func deleteCustomCourse(_ courseKey: String) {
         customCourses.removeAll { $0.id == courseKey }
+        if latestActivityDate(courseKey: courseKey) == nil {
+            customCourseOrder.removeAll { $0 == courseKey }
+        }
         persist()
     }
 
@@ -163,6 +208,10 @@ final class CourseNotebookStore: ObservableObject {
             }
             return CoursePhotoDateGroup(dateKey: key, date: sorted[0].sessionDate, photos: sorted)
         }.sorted { $0.dateKey > $1.dateKey }
+    }
+
+    func totalPhotoCount(courseKey: String) -> Int {
+        photos.lazy.filter { $0.courseKey == courseKey }.count
     }
 
     func photoCount(courseKey: String, kind: CoursePhotoKind) -> Int {
@@ -516,21 +565,53 @@ final class CourseNotebookStore: ObservableObject {
     // MARK: - Demo Seeding & Offline Demo Previews (-demo-academics only)
 
     func seedDemoContentIfNeeded(academics: AcademicsStore) {
-        guard isDemo else { return }
+        guard isDemo, !loadFailed else { return }
+        let isEmpty = photos.isEmpty && notes.isEmpty
+        let legacyIDs: Set<String> = ["demo:board-1", "demo:board-2", "demo:board-3",
+                                      "demo:board-4", "demo:hw-1", "demo:hw-2"]
+        guard isEmpty || (photos.count == legacyIDs.count && Set(photos.map(\.assetLocalIdentifier)) == legacyIDs)
+        else { return }
         let all = allCourses(merging: academics)
-        guard !all.isEmpty else { return }
-        guard photos.isEmpty && notes.isEmpty else { return }
+        guard all.count >= 3 else { return }
 
         let cal = CampusTime.calendar
         let today = Date.now
         let twoDaysAgo = cal.date(byAdding: .day, value: -2, to: today) ?? today
         let fiveDaysAgo = cal.date(byAdding: .day, value: -5, to: today) ?? today
 
-        let c1 = all[0]
-        let c2 = all.count > 1 ? all[1] : c1
+        func additionalPhotos(second: CourseEntryMeta, third: CourseEntryMeta) -> [CoursePhotoRecord] {
+            [
+                CoursePhotoRecord(courseKey: second.id, kind: .classNotes, assetLocalIdentifier: "demo:board-5",
+                                  sessionDateKey: Self.dateKey(for: fiveDaysAgo), capturedAt: fiveDaysAgo,
+                                  caption: "组合逻辑与德摩根定律"),
+                CoursePhotoRecord(courseKey: second.id, kind: .homework, assetLocalIdentifier: "demo:hw-3",
+                                  sessionDateKey: Self.dateKey(for: today), capturedAt: today,
+                                  caption: "半加器真值表与逻辑表达式"),
+                CoursePhotoRecord(courseKey: third.id, kind: .classNotes, assetLocalIdentifier: "demo:board-6",
+                                  sessionDateKey: Self.dateKey(for: today), capturedAt: today,
+                                  caption: "分部积分公式推导")
+            ]
+        }
+
+        // Upgrade only the original six demo assets, preserving their IDs, captions and notes.
+        if !isEmpty {
+            guard let second = all.first(where: { totalPhotoCount(courseKey: $0.id) == 1 }),
+                  let third = all.first(where: { totalPhotoCount(courseKey: $0.id) == 0 }) else { return }
+            courseNames[third.id] = third.name
+            photos += additionalPhotos(second: second, third: third)
+            persist()
+            return
+        }
+
+        let preferred = ["通信原理", "数字电路", "高等数学"].compactMap { name in
+            all.first { $0.name == name }
+        }
+        let courses = preferred + all.filter { !preferred.contains($0) }
+        let (c1, c2, c3) = (courses[0], courses[1], courses[2])
 
         courseNames[c1.id] = c1.name
         courseNames[c2.id] = c2.name
+        courseNames[c3.id] = c3.name
 
         photos = [
             CoursePhotoRecord(courseKey: c1.id, kind: .classNotes, assetLocalIdentifier: "demo:board-1",
@@ -551,7 +632,7 @@ final class CourseNotebookStore: ObservableObject {
             CoursePhotoRecord(courseKey: c2.id, kind: .classNotes, assetLocalIdentifier: "demo:board-4",
                               sessionDateKey: Self.dateKey(for: twoDaysAgo), capturedAt: twoDaysAgo,
                               caption: "时序逻辑状态转移图")
-        ]
+        ] + additionalPhotos(second: c2, third: c3)
 
         notes = [
             CourseFreeNote(
@@ -621,8 +702,11 @@ final class CourseNotebookStore: ObservableObject {
                 case "demo:board-1": return "S(f) = ½[M(f-fc) + M(f+fc)]\n板书 · 调制频谱"
                 case "demo:board-2": return "I/Q 正交解调\nSNR = 2·Si/Ni"
                 case "demo:board-3": return "C = B · log₂(1 + S/N)\n香农信道容量"
+                case "demo:board-5": return "¬(A ∧ B) = ¬A ∨ ¬B\n德摩根定律"
+                case "demo:board-6": return "∫u dv = uv − ∫v du\n分部积分公式"
                 case "demo:hw-1": return "习题 6.4\n解：由帕塞瓦尔定理…"
                 case "demo:hw-2": return "作业订正 ✓\n功率谱密度验证"
+                case "demo:hw-3": return "半加器\nS = A ⊕ B    C = A ∧ B"
                 default: return "FSM 状态转移\nS0 → S1 → S2"
                 }
             }()

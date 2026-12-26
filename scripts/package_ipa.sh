@@ -12,7 +12,7 @@ PROJECT="$PROJECT_DIR/CampusBoard.xcodeproj"
 DIST_DIR="$PROJECT_DIR/distribution"
 
 BASE_URL="${CAMPUSBOARD_BASE_URL:-https://dam-creator.github.io/CampusBoard}"
-RELEASE_NOTES="2.2.0: Added Course Notebooks (笔记) hub & 3-tab per-course workspace (课堂笔记, 作业, 随心记) directly reachable by tapping any day's class in Timetable, with camera capture, Photos import, two-way iPhone system album sync, remembered class-date grouping, and 1-tap customizable My College picker across all 20 BUPT colleges."
+RELEASE_NOTES="CampusBoard 2.3.0 sorts Course Notebooks by total class and homework photos by default, most to fewest. Long-press and drag any course card to save a custom order. Switch back to automatic sorting anytime. Each course combines 课堂笔记, 作业 and 随心记, with two-way sync between course albums and iPhone Photos. Choose your primary college in My College."
 PUBLISH_DOCS="yes"
 
 while [[ $# -gt 0 ]]; do
@@ -128,10 +128,10 @@ if os.path.exists(existing_path):
         pass
 
 source = {
-    "name": "CampusBoard",
+    "name": "Byra",
     "identifier": f"{bid}.source",
-    "subtitle": "Native BUPT Campus Feed & Direct Academic Client for iOS",
-    "description": "Open-source SwiftUI iOS client for BUPT: 37 organized college and university channels, dual-source ETag delta sync, and direct AES-128 encrypted academic sync (timetable, exams, GPA).",
+    "subtitle": "Byra — Native BUPT Campus, Timetable & Course Notebooks for iOS",
+    "description": "Byra (formerly CampusBoard): Open-source SwiftUI iOS client for BUPT with 37 organized channels, direct AES-128 encrypted academic sync, and two-way iPhone Photos course notebooks.",
     "iconURL": f"{base}/assets/icon.png",
     "tintColor": "#141416",
     "apiVersion": "v2",
@@ -139,7 +139,7 @@ source = {
         {
             "name": name,
             "bundleIdentifier": bid,
-            "developerName": "CampusBoard",
+            "developerName": "Byra",
             "subtitle": "BUPT channels, direct timetable, exams & GPA",
             "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Pure Machined Titanium Light & Smoked Titanium Dark dual-mode UI, High-Density Bento Home, 37 official university & college channels with ETag delta sync, and direct AES-128 encrypted academic sync (zero third-party relay).",
             "iconURL": f"{base}/assets/icon.png",
@@ -154,9 +154,9 @@ source = {
     ],
     "news": [
         {
-            "title": f"CampusBoard {ver} Released",
+            "title": f"Byra {ver} Released",
             "identifier": f"release-{ver}-{build}",
-            "caption": "Course Notebooks with two-way Photos album sync, remembered class-date grouping, and 1-tap My College selector.",
+            "caption": "In 2.3.0, three-in-one Course Notebooks default to most photos first. Long-press and drag any card to save your order. Sync albums both ways with Photos and choose your primary college.",
             "date": dt,
             "tintColor": "#1C1E24",
             "notify": True,

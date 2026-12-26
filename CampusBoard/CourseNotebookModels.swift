@@ -1,5 +1,12 @@
 import Foundation
 
+enum CourseSortMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case photoCount = "按照片数"
+    case manual = "自定义排序"
+
+    var id: String { rawValue }
+}
+
 enum CoursePhotoKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case classNotes = "课堂笔记"
     case homework = "作业"

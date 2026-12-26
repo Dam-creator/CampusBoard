@@ -259,15 +259,23 @@ struct CampusEyebrow: View {
 
 struct CampusHeader<Action: View>: View {
     let title: String
-    let eyebrow: String
+    let eyebrow: String?
     @ViewBuilder let action: () -> Action
+
+    init(title: String, eyebrow: String? = nil, @ViewBuilder action: @escaping () -> Action) {
+        self.title = title
+        self.eyebrow = eyebrow
+        self.action = action
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Circle().frame(width: 6, height: 6)
-                    CampusEyebrow(text: eyebrow).lineLimit(1).minimumScaleFactor(0.75)
+                if let eyebrow, !eyebrow.isEmpty {
+                    HStack(spacing: 6) {
+                        Circle().frame(width: 6, height: 6)
+                        CampusEyebrow(text: eyebrow).lineLimit(1).minimumScaleFactor(0.75)
+                    }
                 }
                 Text(title).font(.system(size: 30, weight: .bold)).minimumScaleFactor(0.82)
                     .lineLimit(1).accessibilityAddTraits(.isHeader)

@@ -39,7 +39,7 @@ struct ChecklistView: View {
         let pending = taskStore.pending
         let completed = taskStore.tasks.filter(\.isComplete)
         VStack(spacing: 12) {
-            CampusHeader(title: "待办清单", eyebrow: "TASKS · 待完成 \(pending.count) · 已完成 \(completed.count)") {
+            CampusHeader(title: "待办清单") {
                 Button { editingTask = CampusTask(sourceKind: .manual) } label: { CampusRoundIcon(icon: "calendar.badge.plus") }
                     .buttonStyle(.plain).accessibilityLabel("添加带截止时间的待办")
             }

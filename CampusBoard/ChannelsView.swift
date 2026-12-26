@@ -32,7 +32,7 @@ struct ChannelsView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 13) {
-                    CampusHeader(title: "学院与官方", eyebrow: "\(store.channels.count) CHANNELS") {
+                    CampusHeader(title: "学院与官方") {
                         Button {
                             withAnimation(.snappy) { searching.toggle(); query = "" }
                         } label: { CampusRoundIcon(icon: searching ? "xmark" : "magnifyingglass") }
@@ -90,10 +90,11 @@ struct ChannelsView: View {
     private var college: some View {
         let entries = store.entries(for: primary)
         let count = entries.filter { $0.date.map(CampusTime.calendar.isDateInToday) ?? false }.count
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                CampusEyebrow(text: "MY COLLEGE · \(primary.shortName)")
-                    .lineLimit(2).minimumScaleFactor(0.85)
+                Text("我的学院")
+                    .font(.system(size: 13, weight: .semibold))
+                    .opacity(0.72)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 HeroBadge(text: count > 0 ? "今日 +\(count)" : "\(entries.count) 篇").fixedSize()
                 Button { showsCollegePicker = true } label: {
@@ -106,20 +107,23 @@ struct ChannelsView: View {
                     .padding(.horizontal, 11).padding(.vertical, 7)
                     .background(.white.opacity(0.21), in: Capsule())
                     .overlay { Capsule().strokeBorder(.white.opacity(0.38), lineWidth: 0.8) }
-                    .frame(minHeight: 44).contentShape(Rectangle())
+                    .frame(minHeight: 40).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).fixedSize()
                 .accessibilityLabel(prefs.hasExplicitPrimaryCollege ? "切换学院" : "设置我的学院")
             }
             NavigationLink { ChannelDetailView(channel: primary) } label: {
-                VStack(alignment: .leading, spacing: 9) {
-                    Text(primary.accountName).font(.system(size: 18, weight: .bold))
-                    HStack {
-                        Text("最新：\(entries.first?.title ?? "暂无动态")").lineLimit(1)
-                        Spacer(minLength: 0)
-                        Image(systemName: "arrow.right")
-                    }.font(.footnote).foregroundStyle(.secondary)
-                }.contentShape(Rectangle())
+                HStack(spacing: 8) {
+                    Text(primary.accountName)
+                        .font(.system(size: 20, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.right")
+                        .font(.subheadline.weight(.semibold))
+                        .opacity(0.76)
+                }
+                .contentShape(Rectangle())
             }.buttonStyle(.plain)
         }.obsidian(18).contextMenu {
             Menu("选择主学院") {

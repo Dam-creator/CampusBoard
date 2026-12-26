@@ -1,10 +1,3 @@
-/* ==========================================================================
-   CampusBoard Interactive Launch Engine
-   - Living GLSL WebGL fluid & optical caustic backdrop (with 2D fallback)
-   - Interactive 37-channel feed preview, 3-module direct academic demo,
-     choreographed Notice-to-Task workflow, and split-lens Light/Dark compare
-   ========================================================================== */
-
 (() => {
   const SOURCE_URL = "https://dam-creator.github.io/CampusBoard/source.json";
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -195,8 +188,10 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     function draw(now) {
-      const w = (canvas.width = window.innerWidth);
-      const h = (canvas.height = window.innerHeight);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
       const t = (now || 0) * 0.0004;
       ctx.fillStyle = "#06070a";
       ctx.fillRect(0, 0, w, h);
@@ -214,180 +209,411 @@
     requestAnimationFrame(draw);
   }
 
-  /* ------------------------------------------------------------------------
-     2. HERO INTERACTIVE PHONE TILT & LIGHT/DARK TOGGLE
-     ------------------------------------------------------------------------ */
-  function initHeroPhone() {
-    const phone = document.getElementById("hero-phone");
-    const imgDark = document.getElementById("hero-img-dark");
-    const imgLight = document.getElementById("hero-img-light");
-    const buttons = document.querySelectorAll("[data-hero-mode]");
-
-    buttons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const mode = btn.getAttribute("data-hero-mode");
-        buttons.forEach((b) => b.classList.toggle("is-active", b === btn));
-        imgDark.classList.toggle("is-active", mode === "dark");
-        imgLight.classList.toggle("is-active", mode === "light");
-      });
+  // Both previews share one chrome template. Only the home preview has live tab buttons.
+  function mountChrome(phone, onSelect) {
+    const chrome = document.getElementById("phone-chrome").content.cloneNode(true);
+    const bar = chrome.querySelector(".liquid-bar");
+    const pill = bar.querySelector(".liquid-tab-pill");
+    const tabs = Array.from(bar.querySelectorAll(".ios-tab"), (label, index) => {
+      if (!onSelect) return label;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = label.className;
+      button.append(...label.childNodes);
+      button.addEventListener("click", () => onSelect(index));
+      label.replaceWith(button);
+      return button;
     });
-
-    if (phone && !reducedMotion && window.matchMedia("(pointer: fine)").matches) {
-      window.addEventListener("pointermove", (e) => {
-        const rx = ((e.clientY / window.innerHeight) - 0.5) * -9;
-        const ry = ((e.clientX / window.innerWidth) - 0.5) * 11;
-        phone.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-      }, { passive: true });
-    }
+    phone.querySelector(".phone-screen").append(chrome);
+    let current = -1;
+    let stretch;
+    return (index) => {
+      if (current === index) return;
+      pill.style.transform = "translate3d(" + index * 100 + "%,0,0)";
+      if (current >= 0 && !reducedMotion) {
+        stretch?.cancel();
+        stretch = pill.animate([
+          { scale: "1 1" }, { scale: "1.27 .85", offset: .34 },
+          { scale: ".94 1.05", offset: .74 }, { scale: "1 1" }
+        ], { duration: 570, easing: "ease-in-out" });
+      }
+      current = index;
+      tabs.forEach((tab, i) => {
+        tab.classList.toggle("is-current", i === index);
+        if (onSelect) tab.setAttribute("aria-pressed", i === index);
+      });
+    };
   }
 
-  /* ------------------------------------------------------------------------
-     3. CHAPTER 01: INTERACTIVE LIVE FEED FILTER DEMO
-     ------------------------------------------------------------------------ */
-  function initFeedDemo() {
-    const container = document.getElementById("mini-feed-list");
-    const telemetry = document.getElementById("feed-telemetry");
-    const chips = document.querySelectorAll("[data-feed-filter]");
-    if (!container) return;
-
-    const datasets = {
-      all: {
-        stat: "OFF-MAIN DECODE · 12ms · 1,098 POSTS",
-        items: [
-          {
-            hero: true,
-            source: "Graduate School",
-            tag: "Notice",
-            date: "Dec 25",
-            title: "BUPT Selected for 2026 Autonomous Degree-Granting Review List",
-            summary: "Official institutional announcement regarding newly approved doctoral and master programs."
-          },
-          {
-            source: "Cybersecurity College",
-            tag: "Lecture",
-            date: "Dec 25",
-            title: "Academic Talk | AI Risk Governance Series (Episode 3)",
-            summary: "Guest lecture by TC310 WG1 AI risk management lead on frontier evaluation."
-          },
-          {
-            source: "Student Union",
-            tag: "Event",
-            date: "Dec 25",
-            title: "Winter Letters & Campus Snow Festival Highlights",
-            summary: "Event recap and photo gallery from both Xitucheng and Shahe campuses."
-          }
-        ]
-      },
-      college: {
-        stat: "FILTERED · MY COLLEGE (ICE & CS) · 76 POSTS",
-        items: [
-          {
-            hero: true,
-            source: "School of ICE",
-            tag: "Honors",
-            date: "Dec 22",
-            title: "Three ICE Student Branches Named Outstanding 2026 Collectives",
-            summary: "Full list of recognized student teams and scholarship recommendations."
-          },
-          {
-            source: "Computer Science",
-            tag: "Academic",
-            date: "Dec 24",
-            title: "101 Honors Track Undergraduates Present at 2026 Open-Source Summit",
-            summary: "Highlights from systems research demos and open-source project awards."
-          },
-          {
-            source: "AI College",
-            tag: "Notice",
-            date: "Dec 21",
-            title: "2026 Undergraduate Innovation Showcase & Mentor Matching",
-            summary: "Registration details and lab openings for spring semester projects."
-          }
-        ]
-      },
-      credit: {
-        stat: "CREDIT TAGS · 31 VERIFIED OPPORTUNITIES",
-        items: [
-          {
-            hero: true,
-            source: "Future College",
-            tag: "Innovation Credit",
-            date: "Dec 24",
-            title: "2026 Winter Interdisciplinary Engineering Challenge Registration",
-            summary: "Eligible for 1.0 Innovation Credit · Open to all undergraduate cohorts."
-          },
-          {
-            source: "Volunteer BUPT",
-            tag: "Labor Hours",
-            date: "Dec 20",
-            title: "Library Winter Book Organization & Campus Guide Recruitment",
-            summary: "Verified 4.0 Labor Education Hours · Shahe & Xitucheng Library."
-          },
-          {
-            source: "Automation",
-            tag: "Credit",
-            date: "Dec 19",
-            title: "Embedded Vision & Robotics Open Workshop — Session 4",
-            summary: "Hands-on lab credit check-in · Engineering Training Center 302."
-          }
-        ]
-      },
-      lecture: {
-        stat: "EXTRACTED EVENTS · 138 SCHEDULED SESSIONS",
-        items: [
-          {
-            hero: true,
-            source: "Mathematics College",
-            tag: "Lecture",
-            date: "Dec 24",
-            title: "21st Student Academic Forum — Applied Mathematics Sub-Forum",
-            summary: "Shahe Campus · Sci Bldg 302 · 14:00–16:30"
-          },
-          {
-            source: "Cybersecurity College",
-            tag: "Lecture",
-            date: "Dec 25",
-            title: "Frontier AI Governance & Safety Benchmarks Colloquium",
-            summary: "Xitucheng Campus · Teach Bldg 3 · Room 305 · 19:00"
-          },
-          {
-            source: "Library",
-            tag: "Workshop",
-            date: "Dec 23",
-            title: "LaTeX Thesis Formatting & Literature Workflow Clinic",
-            summary: "Online + Xitucheng Library Auditorium · Open seating"
-          }
-        ]
-      }
-    };
-
-    function render(key) {
-      const data = datasets[key] || datasets.all;
-      if (telemetry) telemetry.textContent = data.stat;
-      container.innerHTML = data.items.map((item, idx) => `
-        <article class="mini-feed-item ${item.hero ? "is-obsidian" : ""}" style="animation-delay:${idx * 55}ms">
-          <div class="mini-feed-meta">
-            <span class="mini-feed-left">
-              <strong>${item.source}</strong>
-              <span class="mono-pill">${item.tag}</span>
-            </span>
-            <span>${item.date}</span>
-          </div>
-          <h4>${item.title}</h4>
-          <p>${item.summary}</p>
-        </article>
-      `).join("");
+  // Keep elapsed time local to each phone. Offscreen previews never race ahead.
+  function previewClock(phone, advance) {
+    const control = document.querySelector('[aria-controls="' + phone.id + '"]');
+    const label = control.getAttribute("aria-label");
+    let visible = false;
+    let paused = false;
+    let held = false;
+    let frameId;
+    let previous;
+    function frame(now) {
+      advance(Math.min(100, now - previous));
+      previous = now;
+      frameId = requestAnimationFrame(frame);
     }
+    function refresh() {
+      cancelAnimationFrame(frameId);
+      const running = !reducedMotion && visible && !paused && !held && !document.hidden;
+      phone.classList.toggle("is-paused", !running);
+      if (running) {
+        previous = performance.now();
+        frameId = requestAnimationFrame(frame);
+      }
+    }
+    control.addEventListener("click", () => {
+      paused = !paused;
+      control.classList.toggle("resume", paused);
+      control.setAttribute("aria-label", paused ? label.replace("Pause", "Play") : label);
+      if (control.textContent) control.textContent = paused ? "Play preview" : "Pause preview";
+      refresh();
+    });
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      refresh();
+    }, { threshold: .15 }).observe(phone);
+    document.addEventListener("visibilitychange", refresh);
+    return (value) => {
+      held = value;
+      refresh();
+    };
+  }
 
-    chips.forEach((chip) => {
-      chip.addEventListener("click", () => {
-        chips.forEach((c) => c.classList.remove("is-active"));
-        chip.classList.add("is-active");
-        render(chip.getAttribute("data-feed-filter"));
-      });
+  function selectButton(buttons, active) {
+    buttons.forEach((button) => {
+      button.classList.toggle("is-active", button === active);
+      button.setAttribute("aria-pressed", button === active);
+    });
+  }
+
+  function initHeroPhone() {
+    const phone = document.getElementById("hero-phone");
+    const modes = document.querySelectorAll(".mode-btn");
+    const scroller = phone.querySelector(".hero-scroll-track");
+    const pages = [...phone.querySelectorAll(".hero-page")];
+    const tourStart = 13400;
+    const tabDuration = 2550;
+    const loop = tourStart + (pages.length - 1) * tabDuration;
+    let elapsed = 0;
+    let showing = -1;
+    let scrollRange = 0;
+    let interacted = false;
+    let hovering = false;
+    let touching = false;
+    let idle;
+    const setTab = mountChrome(phone, (index) => {
+      interact();
+      preview(index);
     });
 
-    render("all");
+    function preview(index) {
+      if (showing === index) return;
+      showing = index;
+      setTab(index);
+      pages.forEach((page, i) => {
+        page.classList.toggle("is-active", i === index);
+        page.classList.toggle("is-before", i < index);
+        page.inert = i !== index;
+        page.setAttribute("aria-hidden", i !== index);
+      });
+    }
+    preview(0);
+    const measure = new ResizeObserver(() => {
+      scrollRange = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    });
+    measure.observe(scroller);
+    measure.observe(scroller.firstElementChild);
+    const ease = (t) => (1 - Math.cos(Math.PI * t)) / 2;
+    const hold = previewClock(phone, (delta) => {
+      elapsed = (elapsed + delta) % loop;
+      const t = elapsed;
+      if (t >= tourStart) {
+        preview(1 + Math.floor((t - tourStart) / tabDuration));
+        return;
+      }
+      preview(0);
+      const progress = t < 1800 ? 0 : t < 8400 ? ease((t - 1800) / 6600)
+        : t < 9900 ? 1 : t < 12700 ? 1 - ease((t - 9900) / 2800) : 0;
+      scroller.scrollTop = progress * scrollRange;
+    });
+
+    function release() {
+      clearTimeout(idle);
+      if (hovering || touching || phone.querySelector(":focus-visible")) return;
+      if (!interacted) return hold(false);
+      idle = setTimeout(() => {
+        // Rejoin the upward leg at the actual scroll offset, without a jump.
+        const fraction = scrollRange ? Math.min(1, Math.max(0, scroller.scrollTop / scrollRange)) : 0;
+        elapsed = showing ? tourStart + (showing - 1) * tabDuration
+          : fraction ? 9900 + 2800 * Math.acos(2 * fraction - 1) / Math.PI : 0;
+        if (showing) scroller.scrollTop = 0;
+        interacted = false;
+        hold(false);
+      }, 3200);
+    }
+    function interact() {
+      interacted = true;
+      hold(true);
+      release();
+    }
+    phone.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "mouse") {
+        hovering = true;
+        clearTimeout(idle);
+        hold(true);
+      }
+    });
+    phone.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "mouse") { hovering = false; release(); }
+    });
+    phone.addEventListener("touchstart", () => { touching = true; interact(); }, { passive: true });
+    for (const name of ["touchend", "touchcancel"]) {
+      phone.addEventListener(name, () => { touching = false; release(); }, { passive: true });
+    }
+    scroller.addEventListener("wheel", interact, { passive: true });
+    scroller.addEventListener("scroll", () => { if (interacted) release(); }, { passive: true });
+    phone.addEventListener("focusin", interact);
+    phone.addEventListener("focusout", () => requestAnimationFrame(release));
+    phone.addEventListener("keydown", interact);
+    modes.forEach((btn) => btn.addEventListener("click", () => {
+      selectButton(modes, btn);
+      phone.dataset.heroMode = btn.dataset.heroMode;
+    }));
+  }
+
+  // Use one locally rendered exposure for the lens and the saved photograph.
+  function drawBoard(phone) {
+    const canvas = phone.querySelector(".viewfinder canvas");
+    const ctx = canvas.getContext("2d");
+    const light = ctx.createRadialGradient(300, 220, 80, 450, 450, 900);
+    light.addColorStop(0, "#4c625d");
+    light.addColorStop(1, "#122420");
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, 900, 1200);
+    ctx.lineCap = "round";
+    for (let i = 0; i < 500; i++) {
+      const x = Math.random() * 1200 - 200, y = Math.random() * 1200;
+      ctx.strokeStyle = i % 3 ? "#d2ead203" : "#091b1609";
+      ctx.lineWidth = 1 + Math.random() * 34;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 180, y - 20, x + 305, y + 80);
+      ctx.stroke();
+    }
+    ctx.translate(55, 160);
+    ctx.rotate(-.038);
+    ctx.font = '52px "Kaiti SC", "STKaiti", serif';
+    ctx.fillStyle = "#f1e7ac";
+    ctx.fillText("§ 6.2   采样定理", 0, 0);
+    ctx.fillStyle = "#f1f4ea";
+    ctx.font = 'italic 54px "Times New Roman", serif';
+    ctx.fillText("x(t)   ⇄   X( f )", 20, 115);
+    ctx.fillText("xₛ(t) = Σ x(nT) δ(t − nT)", 25, 220);
+    ctx.strokeStyle = "#eff4ebdb";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-20, 485); ctx.lineTo(745, 485);
+    ctx.lineTo(724, 475); ctx.moveTo(745, 485); ctx.lineTo(724, 495);
+    ctx.moveTo(355, 510); ctx.lineTo(355, 300);
+    for (const x of [85, 355, 625]) {
+      ctx.moveTo(x - 95, 485);
+      ctx.lineTo(x, 340);
+      ctx.lineTo(x + 95, 485);
+    }
+    ctx.stroke();
+    ctx.font = 'italic 38px "Times New Roman", serif';
+    ctx.fillText("−fₛ", 48, 535); ctx.fillText("0", 345, 535);
+    ctx.fillText("fₛ", 610, 535); ctx.fillText("f", 746, 475);
+    ctx.font = 'italic 60px "Times New Roman", serif';
+    ctx.fillText("T = 1 / fₛ", 50, 705);
+    ctx.fillStyle = "#f4e6a4";
+    ctx.fillText("fₛ > 2B", 465, 705);
+    ctx.strokeStyle = "#f4e6a4";
+    ctx.strokeRect(403, 623, 310, 120);
+    const exposure = ctx.getImageData(0, 0, 900, 1200);
+    const pixels = exposure.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const grain = (Math.random() - .51) * (pixels[i] > 150 ? 110 : 24);
+      for (let j = i; j < i + 3; j++) pixels[j] += grain;
+    }
+    ctx.putImageData(exposure, 0, 0);
+    phone.querySelector(".new-photo canvas").getContext("2d")
+      .drawImage(canvas, 0, 150, 900, 900, 0, 0, 360, 360);
+  }
+
+  function initNotebooks() {
+    const phone = document.getElementById("notebook-phone");
+    const steps = document.querySelectorAll(".step-controls button");
+    const selectTab = mountChrome(phone);
+    const typed = document.getElementById("typed-note");
+    const note = "复习第六章 · 采样与调制\n\n带宽为 B 的低通信号，采样频率要高于 2B，避免频谱混叠。\n\n周三答疑前，重做习题 6.4。";
+    const durations = [3400, 6400, 7800, 5400];
+    const spring = "cubic-bezier(.22,.92,.32,1.07)";
+    const smooth = "cubic-bezier(.36,0,.18,1)";
+    let step, elapsed, length, boardReady;
+    const cues = [];
+    phone.querySelectorAll(".keys").forEach(row => {
+      row.replaceChildren(...Array.from(row.textContent, key => {
+        const cap = document.createElement("span");
+        cap.textContent = key;
+        return cap;
+      }));
+    });
+
+    // Seek all effects on the same local clock. No delayed callbacks survive a jump.
+    function cue(selector, start, duration, frames, easing = smooth, fill = "both") {
+      const effect = phone.querySelector(selector).animate(frames, { duration, fill, easing });
+      effect.pause();
+      cues.push({ effect, start, duration });
+    }
+    function tap(x, y, at) {
+      const target = { left: x + "%", top: y + "%" };
+      cue(".touch-cursor", at - 510, 950, [
+        { ...target, opacity: 0, transform: "translate(6cqw,10cqw)" },
+        { ...target, opacity: 1, transform: "none", offset: .43 },
+        { ...target, opacity: 1, transform: "scale(.72)", offset: .6 },
+        { ...target, opacity: 0, transform: "scale(1.1)" }
+      ], "linear", "none");
+      cue(".touch-ripple", at, 370, [
+        { opacity: 1, transform: "scale(.8)" }, { opacity: 0, transform: "scale(2.8)" }
+      ], "ease-out", "none");
+    }
+
+    function sequence() {
+      if (step === 1) {
+        cue(".nb-home", 470, 550, [
+          { opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-10%)" }
+        ]);
+        tap(54.87, 39.65, 2840);
+        cue(".class-press", 2840, 540, { opacity: [0, 1, .55], transform: ["none", "scale(.96)", "none"] });
+      } else if (step === 2) {
+        if (!boardReady) { drawBoard(phone); boardReady = true; }
+        tap(26.35, 37, 1560);
+        cue(".nb-camera", 1790, 2760, [
+          { transform: "translateY(102%)", easing: smooth },
+          { transform: "none", offset: .2 },
+          { transform: "none", offset: .8, easing: smooth },
+          { transform: "translateY(102%)" }
+        ], "linear");
+        cue(".viewfinder canvas", 2200, 1480, { transform: ["scale(1.05)", "none"], filter: ["blur(3px)", "blur(0)"] });
+        cue(".focus-box", 2510, 800, { opacity: [1, 1, 0], transform: ["scale(1.25)", "none", "none"] });
+        tap(50, 89.46, 3510);
+        cue(".shutter", 3490, 280, { transform: ["none", "scale(.84)", "none"] });
+        cue(".shutter-flash", 3590, 310, [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 0 }], "linear");
+        cue(".new-photo", 4370, 720, [
+          { opacity: 0, transform: "translate(-26cqw,-22cqw) scale(1.75) rotate(-5deg)" },
+          { opacity: 1, transform: "none" }
+        ], spring);
+        cue(".photo-total", 4900, 260, { opacity: [0, 1] });
+        cue(".sync-glint", 4930, 990, { backgroundPosition: ["100% 0", "0% 0"] });
+      } else if (step === 3) {
+        tap(50.9, 30, 1040);
+        cue(".nb-notes", 1190, 440, { opacity: [0, 1], transform: ["translateX(5%)", "none"] });
+        tap(50, 44.1, 2130);
+        cue(".nb-editor", 2300, 660, { transform: ["translateY(102%)", "none"] }, spring);
+        cue(".keyboard", 2510, 580, { transform: ["translateY(105%)", "none"] }, spring);
+        cue(".save-status", 6630, 400, { opacity: [0, 1] });
+      } else {
+        cue(".touch-cursor", 1250, 2630, [
+          { left: "88%", top: "62%", opacity: 0 },
+          { left: "82%", top: "53%", opacity: 1, offset: .19 },
+          { left: "82%", top: "53%", opacity: 1, transform: "scale(.8)", offset: .4, easing: smooth },
+          { left: "82%", top: "38.1%", opacity: 1, transform: "scale(.9)", offset: .83 },
+          { left: "82%", top: "38.1%", opacity: 0 }
+        ], "linear");
+        cue(".touch-ripple", 1740, 600, { opacity: [1, 0], transform: ["none", "scale(2.7)"] });
+        cue(".digital", 2030, 1690, [
+          { transform: "none", boxShadow: "0 0 0 #0000", easing: spring },
+          { transform: "scale(1.03)", boxShadow: "0 3cqw 8cqw #000b", offset: .16, easing: smooth },
+          { transform: "translateY(-30.38462cqw) scale(1.03)", boxShadow: "0 3cqw 8cqw #000b", offset: .83, easing: spring },
+          { transform: "translateY(-30.38462cqw)", boxShadow: "0 0 0 #0000" }
+        ], "linear");
+        cue(".communication", 2650, 650, { transform: ["none", "translateY(30.38462cqw)"] }, spring);
+        cue(".sort-switch", 2350, 320, { opacity: [0, 1] });
+      }
+    }
+    function render() {
+      selectTab(step === 1 && elapsed < 470 ? 0 : step === 4 ? 3 : 2);
+      for (const { effect, start, duration } of cues) {
+        const time = Math.max(-1, Math.min(duration, elapsed - start));
+        if (effect.currentTime !== time) effect.currentTime = time;
+      }
+      if (step === 3) {
+        const chars = Math.max(0, Math.min(note.length, Math.floor((elapsed - 2990) / 55)));
+        if (length !== chars) {
+          length = chars;
+          typed.textContent = note.slice(0, chars);
+        }
+      }
+    }
+    function jump(number, still = false) {
+      cues.splice(0).forEach(({ effect }) => effect.cancel());
+      step = number;
+      elapsed = still ? durations[step - 1] - 1 : 0;
+      phone.dataset.step = step;
+      selectButton(steps, steps[step - 1]);
+      sequence();
+      render();
+    }
+    steps.forEach(btn => btn.addEventListener("click", () => {
+      jump(Number(btn.dataset.step), reducedMotion || !!document.querySelector('[aria-controls="notebook-phone"].resume'));
+    }));
+    jump(1, reducedMotion);
+    previewClock(phone, delta => {
+      elapsed += delta;
+      if (elapsed >= durations[step - 1]) jump(step % 4 + 1);
+      else render();
+    });
+  }
+
+  function initFeedDemo() {
+    const picker = document.getElementById("college-picker");
+    const chips = document.querySelectorAll("[data-feed-filter]");
+    const card = document.querySelector(".headline-preview");
+    // Illustrative headlines, separate from the live service probe.
+    const colleges = [
+      ["Information & Communication", "Three teams take top honors in the student awards", "See the winning projects and meet the students behind them."],
+      ["Electronic Engineering", "Winter electronics design challenge opens", "Form a team, choose a circuit brief and reserve a lab bench."],
+      ["Computer Science", "Men’s volleyball team wins the campus final", "Read the final set recap and see the match highlights."],
+      ["Cyberspace Security", "Seminar on AI risk and governance", "Join the discussion on evaluating and managing risks in AI systems."],
+      ["Artificial Intelligence", "Student research showcase announces finalists", "Explore the shortlisted projects before the poster session."],
+      ["Intelligent Engineering & Automation", "Robotics lab opens for winter workshops", "Reserve a place for hands-on sessions with the lab’s robots."],
+      ["Integrated Circuits", "Chip design teams receive national awards", "Meet the award recipients and explore their chip designs."],
+      ["School of Future Technology", "Winter maker camp opens for applications", "Check the workshop dates and materials list before signing up."],
+      ["Outstanding Engineers", "Meet the mentors behind the industry projects", "Find a project adviser and book a short introduction."],
+      ["Economics & Management", "Campus entrepreneurship finalists announced", "Explore the ventures heading to the final pitch session."],
+      ["Mathematical Sciences", "Student forum on applied mathematics", "See the speaker schedule and submit a question for the panel."],
+      ["Physics", "An evening with the campus astronomy club", "Check the observing location and the plan for cloudy weather."],
+      ["Digital Media & Design", "Winter photography exhibition opens", "Browse student portfolios and find the gallery opening hours."],
+      ["Humanities", "Volunteers wanted for the New Year book drive", "Choose a collection point and sign up for a sorting shift."],
+      ["Marxism", "Student essay award winners announced", "Read the selected essays and the judges’ comments."],
+      ["International School", "Sign up for the winter exchange program", "Review the available destinations and application checklist."],
+      ["Queen Mary Hainan", "Join the intercollegiate volleyball tournament", "Register a team and check the first round fixtures."],
+      ["Optoelectronics", "Research talk on next-generation optical networks", "Explore how optical links can carry more data over longer distances."],
+      ["Century College", "Winter games registration opens", "Choose an event and check the timetable for your team."],
+      ["Software Engineering", "Open-source projects take the stage at the student forum", "Explore the student repositories and try a first contribution."]
+    ];
+    colleges.forEach(([name]) => picker.add(new Option(name)));
+    function show(key) {
+      const [source, title, summary] = key === "all"
+        ? ["Volunteer BUPT", "Welcome the new year as a campus volunteer", "Choose a shift and meet the coordinators at the campus welcome desk."]
+        : key === "lecture" ? ["AI College", "21st Student Academic Forum — Frontier AI Systems", "Explore the program and reserve a seat for the research talks."]
+        : colleges[picker.selectedIndex];
+      card.querySelector("p").textContent = summary;
+      card.querySelector("small").textContent = source;
+      card.querySelector("strong").textContent = title;
+      selectButton(chips, Array.from(chips).find((chip) => chip.dataset.feedFilter === key));
+    }
+    picker.addEventListener("change", () => show("college"));
+    chips.forEach((chip) => chip.addEventListener("click", () => show(chip.dataset.feedFilter)));
+    show("college");
   }
 
   /* ------------------------------------------------------------------------
@@ -423,7 +649,7 @@
 
     function activate(tabName) {
       currentIdx = Math.max(0, tabBtns.findIndex((b) => b.getAttribute("data-acad-tab") === tabName));
-      tabBtns.forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-acad-tab") === tabName));
+      selectButton(tabBtns, tabBtns[currentIdx]);
       panels.forEach((p) => p.classList.toggle("is-active", p.getAttribute("data-acad-panel") === tabName));
       if (tabName === "grades") {
         animateNumber(gpaCounter, 3.40, 2);
@@ -431,6 +657,7 @@
       }
     }
 
+    activate("timetable");
     tabBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         userTouched = true;
@@ -449,10 +676,10 @@
     if (icsBtn && icsStatus) {
       icsBtn.addEventListener("click", () => {
         userTouched = true;
-        icsBtn.textContent = "Exported 3 Exams ✓";
+        icsBtn.textContent = "3 exams · .ics preview";
         icsStatus.textContent = "Ready for Apple Calendar (.ics)";
         setTimeout(() => {
-          icsBtn.textContent = "Export .ics Calendar";
+          icsBtn.textContent = "Preview .ics Export";
           icsStatus.textContent = "RFC 5545 · Asia/Shanghai";
         }, 2600);
       });
@@ -516,7 +743,7 @@
       }
       timers.push(setTimeout(() => {
         taskCard.classList.add("is-glowing");
-        if (stateText) stateText.textContent = "Synced to local TaskStore · Dec 28 DDL";
+        if (stateText) stateText.textContent = "Saved on device · Due Dec 28";
       }, 420));
       timers.push(setTimeout(() => {
         checkBtn?.classList.add("is-done");
@@ -535,6 +762,7 @@
     });
 
     // Trigger once automatically when scrolled into view
+    if (reducedMotion) return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) {
         timers.push(setTimeout(playSequence, 500));
@@ -545,71 +773,10 @@
   }
 
   /* ------------------------------------------------------------------------
-     6. CHAPTER 04: DRAGGABLE LIGHT / DARK OPTICAL COMPARISON LENS
-     ------------------------------------------------------------------------ */
-  function initCompareLens() {
-    const viewport = document.getElementById("compare-viewport");
-    const overlay = document.getElementById("cmp-overlay");
-    const divider = document.getElementById("cmp-divider");
-    const imgDark = document.getElementById("cmp-dark");
-    const imgLight = document.getElementById("cmp-light");
-    const pairBtns = document.querySelectorAll("[data-compare-pair]");
-    if (!viewport || !overlay || !divider) return;
-
-    const pairs = {
-      feed: { light: "./assets/screens/feed-light.jpg", dark: "./assets/screens/feed-dark.jpg" },
-      timetable: { light: "./assets/screens/timetable-light.jpg", dark: "./assets/screens/timetable-dark.jpg" }
-    };
-
-    let percent = 50;
-    let dragging = false;
-
-    function setPos(pct) {
-      percent = Math.max(8, Math.min(92, pct));
-      overlay.style.clipPath = `inset(0 ${(100 - percent).toFixed(2)}% 0 0)`;
-      divider.style.left = `${percent.toFixed(2)}%`;
-      divider.setAttribute("aria-valuenow", String(Math.round(percent)));
-    }
-
-    function updateFromClientX(clientX) {
-      const rect = viewport.getBoundingClientRect();
-      setPos(((clientX - rect.left) / rect.width) * 100);
-    }
-
-    viewport.addEventListener("pointerdown", (e) => {
-      dragging = true;
-      viewport.setPointerCapture(e.pointerId);
-      updateFromClientX(e.clientX);
-    });
-    viewport.addEventListener("pointermove", (e) => {
-      if (dragging) updateFromClientX(e.clientX);
-    });
-    viewport.addEventListener("pointerup", () => { dragging = false; });
-    viewport.addEventListener("pointercancel", () => { dragging = false; });
-
-    divider.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowLeft") setPos(percent - 6);
-      if (e.key === "ArrowRight") setPos(percent + 6);
-    });
-
-    pairBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.getAttribute("data-compare-pair");
-        const pair = pairs[key];
-        if (!pair) return;
-        pairBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
-        imgLight.src = pair.light;
-        imgDark.src = pair.dark;
-      });
-    });
-
-    setPos(50);
-  }
-
-  /* ------------------------------------------------------------------------
      7. INSTALL MODAL, CLIPBOARD COPY & LIVE CHECKSUM LOADER
      ------------------------------------------------------------------------ */
   function initInstallAndReveal() {
+    if (reducedMotion) document.querySelector(".pipe-svg")?.pauseAnimations();
     const modal = document.getElementById("install-modal");
     const updateModal = document.getElementById("update-modal");
     const openBtns = document.querySelectorAll("[data-open-install]");
@@ -618,7 +785,7 @@
     const closeUpdateBtns = document.querySelectorAll("[data-close-update]");
     const shaEl = document.getElementById("sha256-value");
 
-    let liveIpaName = "CampusBoard-2.2.0.ipa";
+    let liveIpaName = "CampusBoard-2.3.0.ipa";
 
     function openModal() {
       closeUpdateModal();
@@ -655,7 +822,7 @@
     });
 
     function formatMB(bytes) {
-      if (!bytes || isNaN(bytes)) return "1.5 MB";
+      if (!bytes || isNaN(bytes)) return "1.8 MB";
       return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
     }
 
@@ -664,8 +831,8 @@
       const latest = versions?.[0];
       if (!latest) return;
 
-      const ver = latest.version || "2.0.0";
-      const build = latest.buildVersion || "7";
+      const ver = latest.version || "2.3.0";
+      const build = latest.buildVersion || "10";
       const sizeStr = formatMB(latest.size);
       const fileName = `CampusBoard-${ver}.ipa`;
       const relHref = `./downloads/${fileName}`;
@@ -680,7 +847,7 @@
         el.textContent = `v${ver}`;
       });
       document.querySelectorAll("[data-live-version-badge]").forEach((el) => {
-        el.textContent = `v${ver} · BUILD ${build}`;
+        el.textContent = `v${ver} · Build ${build}`;
       });
       document.querySelectorAll("[data-live-version-tag]").forEach((el) => {
         el.textContent = `v${ver} · iOS ${latest.minOSVersion || "17.0"}+`;
@@ -704,9 +871,13 @@
           el.textContent = `Released ${d}`;
         });
       }
-      if (latest.localizedDescription) {
+      const title = document.getElementById("release-title");
+      const short = ver.split(".").slice(0, 2).join(".");
+      title.textContent = "Byra " + short + (short === "2.3" ? " — Sorted Course Notebooks & Live Photos Sync" : "");
+      const english = (text) => text && !/[一-龥]/.test(text);
+      if (english(latest.localizedDescription) || short !== "2.3") {
         document.querySelectorAll("[data-live-notes]").forEach((el) => {
-          el.textContent = latest.localizedDescription;
+          el.textContent = english(latest.localizedDescription) ? latest.localizedDescription : "Release notes are available on GitHub.";
         });
       }
 
@@ -726,9 +897,9 @@
           meta.append(strong, span);
           const p = document.createElement("p");
           if (idx === 0) {
-            p.textContent = `Current release · ${formatMB(v.size)} · SHA-256 verified · SideStore OTA ready.`;
+            p.textContent = `Current release · ${formatMB(v.size)} · SideStore OTA ready.`;
           } else {
-            p.textContent = v.localizedDescription || "Release update.";
+            p.textContent = english(v.localizedDescription) ? v.localizedDescription : "Release update.";
           }
           item.append(meta, p);
           logEl.appendChild(item);
@@ -909,7 +1080,7 @@
     document.querySelectorAll("[data-copy-sha]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const val = shaEl?.textContent?.trim();
-        if (val) copyText(val, btn);
+        if (/^[a-f0-9]{64}$/i.test(val)) copyText(val, btn);
       });
     });
 
@@ -935,6 +1106,6 @@
   initFeedDemo();
   initAcademicsDemo();
   initActionDemo();
-  initCompareLens();
+  initNotebooks();
   initInstallAndReveal();
 })();

@@ -15,7 +15,7 @@ struct BoardView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            CampusHeader(title: "北邮信息差", eyebrow: "BUPT · WEB") {
+            CampusHeader(title: "北邮信息差") {
                 HStack(spacing: 7) {
                     if board.canGoBack {
                         Button(action: board.goBack) { CampusRoundIcon(icon: "chevron.backward") }

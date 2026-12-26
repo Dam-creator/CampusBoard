@@ -17,28 +17,38 @@ struct FeedView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 15) {
-                    CampusHeader(title: "今日邮苑", eyebrow: "第 \(academics.currentWeek) 周 · \(CampusTime.format(.now, "EEE")) · \(store.entries.count) 篇直连") {
-                        Button {
-                            withAnimation(.snappy) { searching.toggle(); filters.query = "" }
-                        } label: { CampusRoundIcon(icon: searching ? "xmark" : "magnifyingglass") }
-                            .accessibilityLabel(searching ? "关闭搜索" : "搜索资讯")
-                        Button { options = true } label: { CampusRoundIcon(icon: "slider.horizontal.3", dot: filtered) }
-                            .accessibilityLabel("筛选与排序")
-                        Button { sources = true } label: {
-                            CampusRoundIcon(icon: store.message == nil ? "icloud" : "exclamationmark.icloud")
-                        }.accessibilityLabel("服务与数据源")
-                    }.buttonStyle(.plain)
-                    if searching || !filters.query.isEmpty {
-                        CampusSearch(query: $filters.query, prompt: "搜索资讯、学院与正文")
-                            .transition(.move(edge: .top).combined(with: .opacity))
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 15) {
+                        CampusHeader(title: "今日邮苑", eyebrow: "WEEK \(academics.currentWeek)") {
+                            Button {
+                                withAnimation(.snappy) { searching.toggle(); filters.query = "" }
+                            } label: { CampusRoundIcon(icon: searching ? "xmark" : "magnifyingglass") }
+                                .accessibilityLabel(searching ? "关闭搜索" : "搜索资讯")
+                            Button { options = true } label: { CampusRoundIcon(icon: "slider.horizontal.3", dot: filtered) }
+                                .accessibilityLabel("筛选与排序")
+                            Button { sources = true } label: {
+                                CampusRoundIcon(icon: store.message == nil ? "icloud" : "exclamationmark.icloud")
+                            }.accessibilityLabel("服务与数据源")
+                        }.buttonStyle(.plain)
+                        if searching || !filters.query.isEmpty {
+                            CampusSearch(query: $filters.query, prompt: "搜索资讯、学院与正文")
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
+                        HomeBento()
+                        quickFilters.id("demo-feed-anchor")
+                        if let message = store.message { Button(message) { sources = true }.font(.footnote) }
+                        FeedResults(filters: filters, channel: nil)
+                    }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 26)
+                }
+                .onChange(of: store.entries.count) { _, count in
+                    let args = ProcessInfo.processInfo.arguments
+                    if count > 2, args.contains("-demo-academics"), args.contains("-demo-scroll-news") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            proxy.scrollTo("demo-feed-anchor", anchor: .top)
+                        }
                     }
-                    HomeBento()
-                    quickFilters
-                    if let message = store.message { Button(message) { sources = true }.font(.footnote) }
-                    FeedResults(filters: filters, channel: nil)
-                }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 26)
+                }
             }.campusRoot().scrollDismissesKeyboard(.interactively)
             .refreshable { await store.refresh() }
             .sheet(isPresented: $sources) { FeedSourcesView() }
