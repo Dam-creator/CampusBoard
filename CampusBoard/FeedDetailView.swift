@@ -11,6 +11,7 @@ struct EventLabels:View {
 }
 
 struct FeedDetailView:View {
+    @Environment(\.colorScheme) private var scheme
     let entry:FeedEntry
     @EnvironmentObject private var tasks:TaskStore
     @State private var preview:Photo?
@@ -33,7 +34,7 @@ struct FeedDetailView:View {
                                 let url = entry.images[index]
                                 Button { preview = Photo(id:url) } label:{
                                     AsyncImage(url:url) { phase in
-                                        if let image = phase.image { image.resizable().scaledToFill().frame(width:158,height:120).clipShape(RoundedRectangle(cornerRadius:16)) }
+                                        if let image = phase.image { image.resizable().grayscale(1).scaledToFill().frame(width:158,height:120).clipShape(RoundedRectangle(cornerRadius:16)) }
                                         else if phase.error == nil { Color.primary.opacity(0.05).frame(width:158,height:120).clipShape(RoundedRectangle(cornerRadius:16)) }
                                     }
                                 }.buttonStyle(.plain)
@@ -43,8 +44,10 @@ struct FeedDetailView:View {
                 }
                 Text(entry.body.isEmpty ? (entry.summary.isEmpty ? "请打开原文阅读全文。" : entry.summary) : entry.body)
                     .lineSpacing(6).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
-            }.frame(maxWidth:.infinity,alignment:.leading).padding(19)
+            }.frame(maxWidth:.infinity,alignment:.leading).padding(18)
+                .foregroundStyle(CampusPalette.ink(scheme), CampusPalette.muted(scheme))
         }.background { CampusBackdrop() }
+        .toolbar(.hidden, for: .tabBar)
         .navigationTitle(entry.channel.shortName).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let url = entry.url { ShareLink(item:url) }
@@ -55,7 +58,7 @@ struct FeedDetailView:View {
                 AddTaskButton { tasks.addFromFeed(entry:entry) }.buttonStyle(CampusActionStyle())
                 Spacer()
                 if let url = entry.url { Link(destination:url) { Label("打开原文",systemImage:"arrow.up.right").font(.subheadline.bold()) } }
-            }.padding(.leading,7).padding(.trailing,18).padding(.vertical,7).background { CampusGlass(radius:31,raised:true) }.padding(.horizontal).padding(.bottom,6)
+            }.padding(.leading,7).padding(.trailing,18).padding(.vertical,7).background { CampusGlass(radius:29,floating:true) }.padding(.horizontal,14).padding(.bottom,6)
         }
         .fullScreenCover(item:$preview) { photo in
             ZStack(alignment:.topTrailing) {
@@ -69,3 +72,4 @@ struct FeedDetailView:View {
         }
     }
 }
+

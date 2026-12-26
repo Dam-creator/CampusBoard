@@ -29,17 +29,21 @@
       <a href="#top" class="brand" aria-label="CampusBoard Home">
         <img src="./assets/icon-512.png" alt="CampusBoard Icon" class="brand-icon" width="30" height="30" />
         <span class="brand-name">CampusBoard</span>
-        <span class="mono-pill">1.0</span>
+        <span class="mono-pill" data-live-version-short>2.0</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary">
         <a href="#feed">Channels</a>
         <a href="#academics">Academics</a>
-        <a href="#action">Workflow</a>
         <a href="#screens">Glass UI</a>
+        <a href="#updates">Updates</a>
       </nav>
 
       <div class="nav-actions">
+        <button type="button" class="ghost-btn nav-update-btn" data-open-update>
+          <span class="live-mini-dot" aria-hidden="true"></span>
+          <span>Update</span>
+        </button>
         <a class="ghost-btn" href="https://github.com/Dam-creator/CampusBoard" target="_blank" rel="noopener">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.18-.02-2.14-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.04 11.04 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
           <span>GitHub</span>
@@ -83,12 +87,12 @@
           <div class="hero-cta">
             <button type="button" class="primary-pill primary-lg" data-open-install>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
-              <span>Install for iOS</span>
+              <span>Install v2.0</span>
             </button>
-            <a class="glass-pill glass-lg" href="https://github.com/Dam-creator/CampusBoard" target="_blank" rel="noopener">
-              <span>View Source</span>
-              <span class="arrow-glyph" aria-hidden="true">↗</span>
-            </a>
+            <button type="button" class="glass-pill glass-lg" data-open-update>
+              <span>Updates &amp; Services</span>
+              <span class="arrow-glyph" aria-hidden="true">↻</span>
+            </button>
           </div>
 
           <div class="hero-metrics">
@@ -103,7 +107,7 @@
             </div>
             <div class="metric-sep" aria-hidden="true"></div>
             <div class="metric-item">
-              <span class="metric-val">1.4 MB</span>
+              <span class="metric-val" data-live-size>1.5 MB</span>
               <span class="metric-label">Pure SwiftUI</span>
             </div>
           </div>
@@ -122,8 +126,8 @@
           </div>
 
           <div class="mode-switch" role="group" aria-label="Preview Appearance">
-            <button type="button" class="mode-btn is-active" data-hero-mode="dark">Obsidian</button>
-            <button type="button" class="mode-btn" data-hero-mode="light">Crystal Silver</button>
+            <button type="button" class="mode-btn is-active" data-hero-mode="dark">Smoked Titanium</button>
+            <button type="button" class="mode-btn" data-hero-mode="light">Pure Titanium</button>
           </div>
         </div>
       </div>
@@ -529,7 +533,99 @@
       </div>
     </section>
 
-    <!-- ==================== CHAPTER 05: INSTALL & OPEN SOURCE ==================== -->
+    <!-- ==================== CHAPTER 05: LIVE UPDATES & SERVICES ==================== -->
+    <section class="chapter section" id="updates" data-scene="4">
+      <div class="container">
+        <div class="chapter-head reveal">
+          <div class="eyebrow">05 / LIVE UPDATES &amp; SERVICES</div>
+          <h2 class="section-title">Always current.<br />One-tap OTA updates.</h2>
+          <p class="section-copy">
+            Subscribe once via SideStore or check here anytime for the latest signed release, release notes, and real-time campus service health.
+          </p>
+        </div>
+
+        <div class="update-grid reveal">
+          <!-- Latest Release Card -->
+          <div class="update-card is-primary">
+            <div class="update-card-top">
+              <span class="mono-pill is-bright" data-live-version-badge>v2.0.0 · BUILD 7</span>
+              <span class="install-tag" data-live-release-date>Latest Release</span>
+            </div>
+            <h3>CampusBoard 2.0 — Titanium &amp; Bento</h3>
+            <p class="update-summary" data-live-notes>
+              Pure Machined Titanium Light &amp; Converged Smoked Titanium Dark dual-mode UI, High-Density Bento Home (next class + progress + exam/GPA + 3 inline checkable DDLs + 4-row hairline feed), 5 monochrome official channel squircles, single-hero Academics with 3-tier timetable &amp; floating course bar, plus built-in live update checker.
+            </p>
+            <div class="install-btn-row">
+              <a class="primary-pill" href="./downloads/CampusBoard-2.0.0.ipa" download="CampusBoard-2.0.0.ipa" data-ipa-download data-live-download>
+                Download Latest (.ipa)
+              </a>
+              <button type="button" class="glass-pill is-solid" data-open-update>Update Guide (中文升级)</button>
+              <button type="button" class="glass-pill" data-scheme-launch="sidestore">SideStore OTA ↗</button>
+            </div>
+
+            <div class="changelog-block">
+              <span class="eyebrow-mini">RELEASE HISTORY</span>
+              <div class="changelog-list" id="changelog-list">
+                <div class="changelog-item">
+                  <div class="changelog-meta"><strong>v2.0.0</strong><span>Build 7 · Latest</span></div>
+                  <p>Pure Titanium Light &amp; Smoked Titanium Dark, High-Density Bento Home, 3-tier timetable, in-app update check.</p>
+                </div>
+                <div class="changelog-item">
+                  <div class="changelog-meta"><strong>v1.0.0</strong><span>Build 6</span></div>
+                  <p>Initial public release with 37 BUPT channels, ETag delta sync, and direct AES-128 encrypted academic sync.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Services Status Panel -->
+          <div class="update-card">
+            <div class="update-card-top">
+              <span class="mono-pill">LIVE SERVICES</span>
+              <button type="button" class="copy-mini" id="recheck-services-btn">Re-check ↻</button>
+            </div>
+            <h3>Service &amp; Endpoint Status</h3>
+            <p class="update-summary">
+              Real-time browser check of our OTA update feed and live BUPT campus endpoints. Zero personal data leaves your device.
+            </p>
+
+            <div class="service-list">
+              <div class="service-row">
+                <span class="service-dot is-checking" id="svc-dot-ota"></span>
+                <div class="service-copy">
+                  <strong>OTA Update Feed (source.json)</strong>
+                  <span id="svc-msg-ota">Checking latest release manifest…</span>
+                </div>
+                <span class="service-ms" id="svc-ms-ota">—</span>
+              </div>
+              <div class="service-row">
+                <span class="service-dot is-checking" id="svc-dot-feed"></span>
+                <div class="service-copy">
+                  <strong>BUPT Campus Feed (articles.json)</strong>
+                  <span id="svc-msg-feed">Probing live campus article stream…</span>
+                </div>
+                <span class="service-ms" id="svc-ms-feed">—</span>
+              </div>
+              <div class="service-row">
+                <span class="service-dot is-ok"></span>
+                <div class="service-copy">
+                  <strong>Direct Academic TLS (jwglweixin)</strong>
+                  <span>iPhone direct AES-128 · Campus Wi-Fi / VPN</span>
+                </div>
+                <span class="service-ms">DIRECT</span>
+              </div>
+            </div>
+
+            <div class="install-btn-row" style="margin-top:auto;padding-top:8px;">
+              <button type="button" class="glass-pill is-solid" data-copy-source>Copy OTA Source URL</button>
+              <a class="glass-pill" href="https://github.com/Dam-creator/CampusBoard/releases" target="_blank" rel="noopener">GitHub Releases ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CHAPTER 06: INSTALL & OPEN SOURCE ==================== -->
     <section class="chapter section install-section" id="install" data-scene="5">
       <div class="container">
         <div class="install-hero reveal">
@@ -537,7 +633,7 @@
           <div class="eyebrow">OPEN SOURCE · iOS 17+ · ARM64</div>
           <h2 class="section-title">Install CampusBoard.</h2>
           <p class="section-copy">
-            Free, open source, and privacy-first. Add our official source to SideStore for automatic 7-day renewal on device — or grab the 1.4 MB <code class="inline-code">.ipa</code> directly.
+            Free, open source, and privacy-first. Add our official source to SideStore for automatic 7-day renewal and one-tap updates on device — or grab the <span data-live-size>1.5 MB</span> <code class="inline-code">.ipa</code> directly.
           </p>
 
           <div class="install-cards">
@@ -547,20 +643,20 @@
                 <span class="install-tag">Auto-renews every 7 days</span>
               </div>
               <h3>Step-by-Step iOS Setup</h3>
-              <p>Install via Sideloadly in 3 minutes or SideStore for computer-free 7-day auto-refresh on iPhone. Includes illustrated guide.</p>
+              <p>Install via SideStore on iPhone with computer-free 7-day auto-refresh, or Sideloadly in 3 minutes. Includes minimal Chinese guide.</p>
               <div class="install-btn-row">
                 <button type="button" class="primary-pill" data-open-install>Open Install Guide (中文图文)</button>
-                <a class="glass-pill" href="./downloads/CampusBoard-1.0.0.ipa" download data-ipa-download>Download .ipa</a>
+                <a class="glass-pill" href="./downloads/CampusBoard-2.0.0.ipa" download="CampusBoard-2.0.0.ipa" data-ipa-download data-live-download>Download .ipa</a>
               </div>
             </div>
 
             <div class="install-card">
               <div class="install-card-head">
                 <span class="mono-pill">SIDESTORE / ALTSTORE</span>
-                <span class="install-tag">1.4 MB · iOS 17+</span>
+                <span class="install-tag" data-live-version-tag>v2.0.0 · iOS 17+</span>
               </div>
               <h3>Direct Source URL</h3>
-              <p>Already using SideStore or AltStore on your iPhone? Add our official source directly or copy the source JSON URL.</p>
+              <p>Already using SideStore or AltStore on your iPhone? Add our official source once to receive every future update automatically.</p>
               <div class="install-btn-row">
                 <button type="button" class="glass-pill is-solid" data-scheme-launch="sidestore">Add to SideStore</button>
                 <button type="button" class="glass-pill" data-copy-source>Copy Source URL</button>
@@ -598,9 +694,10 @@
         <span>CampusBoard · Open Source iOS Client for BUPT</span>
       </div>
       <div class="footer-links">
+        <a href="#updates">Updates</a>
         <a href="https://github.com/Dam-creator/CampusBoard" target="_blank" rel="noopener">GitHub</a>
         <a href="./source.json" target="_blank" rel="noopener">Source JSON</a>
-        <a href="./downloads/CampusBoard-1.0.0.ipa" download>IPA (v1.0.0)</a>
+        <a href="./downloads/CampusBoard-2.0.0.ipa" download="CampusBoard-2.0.0.ipa" data-live-download>IPA (<span data-live-version-text>v2.0.0</span>)</a>
       </div>
     </div>
   </footer>
@@ -616,7 +713,7 @@
           <img src="./assets/icon-512.png" alt="CampusBoard" width="40" height="40" />
           <div>
             <h3 id="modal-title">安装校园信息台</h3>
-            <p>iOS 17+ · 1.4 MB · 3 步完成，自动续签</p>
+            <p>iOS 17+ · <span data-live-version-text>v2.0.0</span> · <span data-live-size>1.5 MB</span> · 自动续签</p>
           </div>
         </div>
         <button type="button" class="close-round" data-close-install aria-label="关闭安装引导">✕</button>
@@ -625,13 +722,13 @@
       <!-- Scrollable Body -->
       <div class="sheet-scroll" id="sheet-scroll">
         <!-- Single Sculptural Primary Download Action -->
-        <a class="dl-hero-btn" href="./downloads/CampusBoard-1.0.0.ipa" download="CampusBoard-1.0.0.ipa" data-ipa-download>
+        <a class="dl-hero-btn" href="./downloads/CampusBoard-2.0.0.ipa" download="CampusBoard-2.0.0.ipa" data-ipa-download data-live-download>
           <span class="dl-hero-icon" aria-hidden="true">↓</span>
           <span class="dl-hero-copy">
-            <strong>下载安装包</strong>
-            <span>CampusBoard-1.0.0.ipa · 1.4 MB</span>
+            <strong>下载最新安装包</strong>
+            <span data-live-ipa-meta>CampusBoard-2.0.0.ipa · 1.5 MB</span>
           </span>
-          <span class="dl-hero-tag">免费</span>
+          <span class="dl-hero-tag" data-live-version-text>v2.0.0</span>
         </a>
 
         <div class="action-feedback" id="install-feedback" hidden></div>
@@ -742,7 +839,7 @@
               <div class="tl-rail"><span class="tl-dot">1</span><span class="tl-line"></span></div>
               <div class="tl-content">
                 <h4>电脑下载 .ipa 与 Sideloadly</h4>
-                <p>点上方下载 <code>CampusBoard-1.0.0.ipa</code>（默认在电脑「下载」文件夹），并免费安装 <b>Sideloadly</b>（Mac / Windows 通用）。</p>
+                <p>点上方下载 <code data-live-ipa-name>CampusBoard-2.0.0.ipa</code>（默认在电脑「下载」文件夹），并免费安装 <b>Sideloadly</b>（Mac / Windows 通用）。</p>
                 <div class="inline-actions-clean">
                   <a class="pill-soft is-light" href="https://sideloadly.io/" target="_blank" rel="noopener">前往 sideloadly.io ↗</a>
                 </div>
@@ -804,6 +901,86 @@
             • <b>教务密码</b>：填<b>北邮教务系统独立密码</b>（非统一身份认证），本地加密直连学校，仅存手机 Keychain。
           </p>
         </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal Chinese Update & Live Services Drawer -->
+  <div class="modal-backdrop" id="update-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="update-modal-title" lang="zh-CN">
+    <div class="install-sheet install-sheet-guide">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <div class="sheet-head">
+        <div class="sheet-brand">
+          <img src="./assets/icon-512.png" alt="CampusBoard" width="40" height="40" />
+          <div>
+            <h3 id="update-modal-title">获取最新版本与服务</h3>
+            <p>当前最新 <span data-live-version-badge>v2.0.0 · Build 7</span> · 支持无损覆盖升级</p>
+          </div>
+        </div>
+        <button type="button" class="close-round" data-close-update aria-label="关闭更新窗口">✕</button>
+      </div>
+
+      <div class="sheet-scroll" id="update-sheet-scroll">
+        <a class="dl-hero-btn" href="./downloads/CampusBoard-2.0.0.ipa" download="CampusBoard-2.0.0.ipa" data-ipa-download data-live-download>
+          <span class="dl-hero-icon" aria-hidden="true">↻</span>
+          <span class="dl-hero-copy">
+            <strong>下载最新版安装包</strong>
+            <span data-live-ipa-meta>CampusBoard-2.0.0.ipa · 1.5 MB</span>
+          </span>
+          <span class="dl-hero-tag" data-live-version-text>v2.0.0</span>
+        </a>
+
+        <div class="update-safe-pill">
+          <span class="safe-dot" aria-hidden="true"></span>
+          <span>请<b>直接覆盖安装</b>，不要卸载旧版，课表、待办与关注数据 100% 保留。</span>
+        </div>
+
+        <ol class="minimal-timeline">
+          <li class="tl-step">
+            <div class="tl-rail"><span class="tl-dot is-bright">1</span><span class="tl-line"></span></div>
+            <div class="tl-content">
+              <h4>已加 SideStore 源 · 手机 1 键在线更新（推荐）</h4>
+              <p>连 Wi-Fi 打开 <b>StosVPN</b> → 打开 <b>SideStore</b> 点底部 <b>Apps</b> → 看到校园信息台右侧出现 <b>Update</b> 直接点击，自动升级到最新版。</p>
+              <div class="inline-actions-clean">
+                <button type="button" class="pill-soft is-light" data-scheme-launch="sidestore">一键订阅更新源 ↗</button>
+                <button type="button" class="pill-soft" data-copy-source><span class="copy-state">复制源链接</span></button>
+              </div>
+            </div>
+          </li>
+
+          <li class="tl-step">
+            <div class="tl-rail"><span class="tl-dot">2</span><span class="tl-line"></span></div>
+            <div class="tl-content">
+              <h4>手动覆盖升级（纯手机或电脑均可）</h4>
+              <p>点上方下载最新版 <code>.ipa</code>，在 <b>SideStore / Sideloadly / TrollStore</b> 中直接导入安装即可覆盖旧版本，无需重新配置。</p>
+            </div>
+          </li>
+
+          <li class="tl-step is-last">
+            <div class="tl-rail"><span class="tl-dot">3</span></div>
+            <div class="tl-content">
+              <h4>新版亮点与实时服务状态</h4>
+              <p><b>v2.0.0 更新：</b>浅色极致钛银无彩雕塑 + 深色熏黑拉丝钛金融合低眩光、高信息量 Bento 首页（余课预告 / 考试与 GPA 双显 / 3 条可直勾待办 / 4 条带摘要资讯）、去双黑卡教务页与应用内在线检查更新。</p>
+              <div class="shortcut-recipe">
+                <div class="recipe-row">
+                  <span class="recipe-idx">OTA</span>
+                  <strong id="modal-svc-ota">更新源检测中…</strong>
+                  <em id="modal-svc-ota-ms">—</em>
+                </div>
+                <div class="recipe-row is-key">
+                  <span class="recipe-idx">API</span>
+                  <strong id="modal-svc-feed">校园资讯源检测中…</strong>
+                  <em id="modal-svc-feed-ms">—</em>
+                </div>
+              </div>
+              <div class="inline-actions-clean">
+                <button type="button" class="pill-soft" id="modal-recheck-btn">重新检测服务 ↻</button>
+                <a class="pill-soft" href="https://github.com/Dam-creator/CampusBoard/releases" target="_blank" rel="noopener">全部历史版本 ↗</a>
+              </div>
+            </div>
+          </li>
+        </ol>
       </div>
     </div>
   </div>

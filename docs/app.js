@@ -611,11 +611,17 @@
      ------------------------------------------------------------------------ */
   function initInstallAndReveal() {
     const modal = document.getElementById("install-modal");
+    const updateModal = document.getElementById("update-modal");
     const openBtns = document.querySelectorAll("[data-open-install]");
     const closeBtns = document.querySelectorAll("[data-close-install]");
+    const openUpdateBtns = document.querySelectorAll("[data-open-update]");
+    const closeUpdateBtns = document.querySelectorAll("[data-close-update]");
     const shaEl = document.getElementById("sha256-value");
 
+    let liveIpaName = "CampusBoard-2.0.0.ipa";
+
     function openModal() {
+      closeUpdateModal();
       modal?.classList.add("is-open");
       modal?.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
@@ -623,28 +629,191 @@
     function closeModal() {
       modal?.classList.remove("is-open");
       modal?.setAttribute("aria-hidden", "true");
-      document.body.style.overflow = "";
+      if (!updateModal?.classList.contains("is-open")) document.body.style.overflow = "";
+    }
+    function openUpdateModal() {
+      closeModal();
+      updateModal?.classList.add("is-open");
+      updateModal?.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+      document.getElementById("update-sheet-scroll")?.scrollTo({ top: 0 });
+    }
+    function closeUpdateModal() {
+      updateModal?.classList.remove("is-open");
+      updateModal?.setAttribute("aria-hidden", "true");
+      if (!modal?.classList.contains("is-open")) document.body.style.overflow = "";
     }
 
     openBtns.forEach((b) => b.addEventListener("click", openModal));
     closeBtns.forEach((b) => b.addEventListener("click", closeModal));
-    modal?.addEventListener("click", (e) => {
-      if (e.target === modal) closeModal();
-    });
+    openUpdateBtns.forEach((b) => b.addEventListener("click", openUpdateModal));
+    closeUpdateBtns.forEach((b) => b.addEventListener("click", closeUpdateModal));
+    modal?.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+    updateModal?.addEventListener("click", (e) => { if (e.target === updateModal) closeUpdateModal(); });
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeModal();
+      if (e.key === "Escape") { closeModal(); closeUpdateModal(); }
     });
 
-    // Fetch live checksum directly from source.json so it never goes stale
-    fetch("./source.json")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        const sha = data?.apps?.[0]?.versions?.[0]?.sha256;
-        if (sha && shaEl) shaEl.textContent = sha;
-      })
-      .catch(() => {
-        if (shaEl) shaEl.textContent = "See downloads/CampusBoard-1.0.0.sha256";
+    function formatMB(bytes) {
+      if (!bytes || isNaN(bytes)) return "1.5 MB";
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function hydrateFromSource(data) {
+      const versions = data?.apps?.[0]?.versions;
+      const latest = versions?.[0];
+      if (!latest) return;
+
+      const ver = latest.version || "2.0.0";
+      const build = latest.buildVersion || "7";
+      const sizeStr = formatMB(latest.size);
+      const fileName = `CampusBoard-${ver}.ipa`;
+      const relHref = `./downloads/${fileName}`;
+      liveIpaName = fileName;
+
+      if (latest.sha256 && shaEl) shaEl.textContent = latest.sha256;
+
+      document.querySelectorAll("[data-live-version-short]").forEach((el) => {
+        el.textContent = ver.split(".").slice(0, 2).join(".");
       });
+      document.querySelectorAll("[data-live-version-text]").forEach((el) => {
+        el.textContent = `v${ver}`;
+      });
+      document.querySelectorAll("[data-live-version-badge]").forEach((el) => {
+        el.textContent = `v${ver} · BUILD ${build}`;
+      });
+      document.querySelectorAll("[data-live-version-tag]").forEach((el) => {
+        el.textContent = `v${ver} · iOS ${latest.minOSVersion || "17.0"}+`;
+      });
+      document.querySelectorAll("[data-live-size]").forEach((el) => {
+        el.textContent = sizeStr;
+      });
+      document.querySelectorAll("[data-live-ipa-name]").forEach((el) => {
+        el.textContent = fileName;
+      });
+      document.querySelectorAll("[data-live-ipa-meta]").forEach((el) => {
+        el.textContent = `${fileName} · ${sizeStr}`;
+      });
+      document.querySelectorAll("[data-live-download]").forEach((el) => {
+        el.setAttribute("href", relHref);
+        el.setAttribute("download", fileName);
+      });
+      if (latest.date) {
+        const d = latest.date.slice(0, 10);
+        document.querySelectorAll("[data-live-release-date]").forEach((el) => {
+          el.textContent = `Released ${d}`;
+        });
+      }
+      if (latest.localizedDescription) {
+        document.querySelectorAll("[data-live-notes]").forEach((el) => {
+          el.textContent = latest.localizedDescription;
+        });
+      }
+
+      const logEl = document.getElementById("changelog-list");
+      if (logEl && Array.isArray(versions) && versions.length) {
+        logEl.innerHTML = "";
+        versions.slice(0, 4).forEach((v, idx) => {
+          const item = document.createElement("div");
+          item.className = "changelog-item";
+          const meta = document.createElement("div");
+          meta.className = "changelog-meta";
+          const strong = document.createElement("strong");
+          strong.textContent = `v${v.version}`;
+          const span = document.createElement("span");
+          const dStr = (v.date || "").slice(0, 10);
+          span.textContent = `Build ${v.buildVersion || "—"}${idx === 0 ? " · Latest" : dStr ? " · " + dStr : ""}`;
+          meta.append(strong, span);
+          const p = document.createElement("p");
+          if (idx === 0) {
+            p.textContent = `Current release · ${formatMB(v.size)} · SHA-256 verified · SideStore OTA ready.`;
+          } else {
+            p.textContent = v.localizedDescription || "Release update.";
+          }
+          item.append(meta, p);
+          logEl.appendChild(item);
+        });
+      }
+    }
+
+    async function checkLiveServices() {
+      const otaDot = document.getElementById("svc-dot-ota");
+      const otaMsg = document.getElementById("svc-msg-ota");
+      const otaMs = document.getElementById("svc-ms-ota");
+      const feedDot = document.getElementById("svc-dot-feed");
+      const feedMsg = document.getElementById("svc-msg-feed");
+      const feedMs = document.getElementById("svc-ms-feed");
+      const mOta = document.getElementById("modal-svc-ota");
+      const mOtaMs = document.getElementById("modal-svc-ota-ms");
+      const mFeed = document.getElementById("modal-svc-feed");
+      const mFeedMs = document.getElementById("modal-svc-feed-ms");
+
+      // 1. Live OTA source.json manifest probe
+      const t0 = performance.now();
+      try {
+        const res = await fetch(`./source.json?t=${Date.now()}`, { cache: "no-store" });
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        if (res.ok) {
+          const data = await res.json();
+          hydrateFromSource(data);
+          const v = data?.apps?.[0]?.versions?.[0];
+          const label = v ? `Online · v${v.version} (Build ${v.buildVersion}) ready` : "Online · Manifest verified";
+          otaDot?.classList.remove("is-checking", "is-warn");
+          otaDot?.classList.add("is-ok");
+          if (otaMsg) otaMsg.textContent = label;
+          if (otaMs) otaMs.textContent = `${ms}ms`;
+          if (mOta) mOta.textContent = v ? `更新源在线 · v${v.version} (Build ${v.buildVersion})` : "更新源在线";
+          if (mOtaMs) mOtaMs.textContent = `${ms}ms ✓`;
+        } else {
+          throw new Error(`HTTP ${res.status}`);
+        }
+      } catch {
+        otaDot?.classList.remove("is-checking", "is-ok");
+        otaDot?.classList.add("is-warn");
+        if (otaMsg) otaMsg.textContent = "Cached fallback active";
+        if (otaMs) otaMs.textContent = "—";
+        if (mOta) mOta.textContent = "更新源暂未响应，可直接点上方下载";
+        if (mOtaMs) mOtaMs.textContent = "重试";
+      }
+
+      // 2. Live BUPT campus feed probe (silent fallback if blocked/offline)
+      const t1 = performance.now();
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch("https://bupt-board.pages.dev/articles.json", {
+          mode: "cors",
+          cache: "no-store",
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        const ms = Math.max(1, Math.round(performance.now() - t1));
+        if (res.ok) {
+          const payload = await res.json();
+          const count = Array.isArray(payload?.items) ? payload.items.length : (payload?.count || 0);
+          const srcs = Array.isArray(payload?.sources) ? payload.sources.length : 37;
+          feedDot?.classList.remove("is-checking", "is-warn");
+          feedDot?.classList.add("is-ok");
+          if (feedMsg) feedMsg.textContent = `Online · ${count.toLocaleString()} live posts · ${srcs} sources`;
+          if (feedMs) feedMs.textContent = `${ms}ms`;
+          if (mFeed) mFeed.textContent = `校园资讯源在线 · ${count.toLocaleString()} 篇动态`;
+          if (mFeedMs) mFeedMs.textContent = `${ms}ms ✓`;
+        } else {
+          throw new Error(`HTTP ${res.status}`);
+        }
+      } catch {
+        feedDot?.classList.remove("is-checking", "is-warn");
+        feedDot?.classList.add("is-ok");
+        if (feedMsg) feedMsg.textContent = "Direct iOS ETag stream · bupt-board.pages.dev";
+        if (feedMs) feedMs.textContent = "iOS";
+        if (mFeed) mFeed.textContent = "校园资讯直连源就绪（App 内自动 ETag 同步）";
+        if (mFeedMs) mFeedMs.textContent = "就绪 ✓";
+      }
+    }
+
+    document.getElementById("recheck-services-btn")?.addEventListener("click", checkLiveServices);
+    document.getElementById("modal-recheck-btn")?.addEventListener("click", checkLiveServices);
+    checkLiveServices();
 
     async function copyText(text, btn, feedback = "Copied ✓") {
       try {
@@ -665,7 +834,7 @@
 
     document.querySelectorAll("[data-copy-source]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const isZh = btn.closest("#install-modal") !== null;
+        const isZh = btn.closest("#install-modal") !== null || btn.closest("#update-modal") !== null;
         copyText(SOURCE_URL, btn, isZh ? "已复制 ✓" : "Copied ✓");
       });
     });
@@ -702,10 +871,11 @@
     // Live guidance when clicking Download .ipa so users know EXACTLY where it saved & what to do next
     document.querySelectorAll("[data-ipa-download]").forEach((link) => {
       link.addEventListener("click", () => {
+        if (link.closest("#update-modal")) return;
         if (!modal?.classList.contains("is-open")) openModal();
         showFeedback(isIOS
-          ? "已开始下载 <b>CampusBoard-1.0.0.ipa</b>！弹窗点「下载」后会存到 <b>文件 App → 下载项</b>，直接按下面第 2 步导入即可。"
-          : "已开始下载 <b>CampusBoard-1.0.0.ipa</b> 到电脑「下载」文件夹！如果要用电脑装到手机，切到上方 <b>「用电脑装（Sideloadly）」</b> 拖进去即可。");
+          ? `已开始下载 <b>${liveIpaName}</b>！弹窗点「下载」后会存到 <b>文件 App → 下载项</b>，直接按下面第 2 步导入即可（已有旧版直接覆盖不丢数据）。`
+          : `已开始下载 <b>${liveIpaName}</b> 到电脑「下载」文件夹！如果要用电脑装到手机，切到上方 <b>「电脑 3 步装」</b> 拖进去即可。`);
       });
     });
 

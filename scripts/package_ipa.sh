@@ -12,7 +12,7 @@ PROJECT="$PROJECT_DIR/CampusBoard.xcodeproj"
 DIST_DIR="$PROJECT_DIR/distribution"
 
 BASE_URL="${CAMPUSBOARD_BASE_URL:-https://dam-creator.github.io/CampusBoard}"
-RELEASE_NOTES="1.0.0: Native BUPT CampusBoard — 37 organized college & official channels, direct AES-128 encrypted academic sync (timetable grid, exam countdown & .ics export, GPA dashboard), ETag delta sync, and AirPointer liquid monochrome glass UI."
+RELEASE_NOTES="2.0.0: Pure Machined Titanium Light & Converged Smoked Titanium Dark dual-mode UI, High-Density Bento Home (next class + progress + exam/GPA + 3 inline checkable DDLs + 4-row hairline feed), 5 monochrome official channel squircles, single-hero Academics with 3-tier monochrome timetable & floating course bar, plus built-in live update checker."
 PUBLISH_DOCS="yes"
 
 while [[ $# -gt 0 ]]; do
@@ -99,11 +99,34 @@ SHA256="$(shasum -a 256 "$IPA_PATH" | awk '{print $1}')"
 SIZE_BYTES="$(stat -f%z "$IPA_PATH")"
 printf "%s  %s\n" "$SHA256" "$IPA_NAME" > "$DIST_DIR/CampusBoard-${VERSION}.sha256"
 
-# Generate AltStore / SideStore Source v2 JSON
+# Generate AltStore / SideStore Source v2 JSON (preserving prior release history)
 ISO_DATE="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-python3 - "$DIST_DIR/source.json" "$DISPLAY_NAME" "$BUNDLE_ID" "$VERSION" "$BUILD" "$ISO_DATE" "$SIZE_BYTES" "$SHA256" "$MIN_OS" "$BASE_URL" "$IPA_NAME" "$RELEASE_NOTES" << 'PY'
-import json, sys
-out, name, bid, ver, build, dt, size, sha, min_os, base, ipa, notes = sys.argv[1:]
+EXISTING_SOURCE="$PROJECT_DIR/docs/source.json"
+python3 - "$DIST_DIR/source.json" "$EXISTING_SOURCE" "$DISPLAY_NAME" "$BUNDLE_ID" "$VERSION" "$BUILD" "$ISO_DATE" "$SIZE_BYTES" "$SHA256" "$MIN_OS" "$BASE_URL" "$IPA_NAME" "$RELEASE_NOTES" << 'PY'
+import json, os, sys
+out, existing_path, name, bid, ver, build, dt, size, sha, min_os, base, ipa, notes = sys.argv[1:]
+
+new_entry = {
+    "version": ver,
+    "buildVersion": build,
+    "date": dt,
+    "localizedDescription": notes,
+    "downloadURL": f"{base}/downloads/{ipa}",
+    "size": int(size),
+    "sha256": sha,
+    "minOSVersion": min_os
+}
+
+prior_versions = []
+if os.path.exists(existing_path):
+    try:
+        old = json.load(open(existing_path, encoding="utf-8"))
+        for v in old.get("apps", [{}])[0].get("versions", []):
+            if v.get("version") != ver:
+                prior_versions.append(v)
+    except Exception:
+        pass
+
 source = {
     "name": "CampusBoard",
     "identifier": f"{bid}.source",
@@ -118,29 +141,28 @@ source = {
             "bundleIdentifier": bid,
             "developerName": "CampusBoard",
             "subtitle": "BUPT channels, direct timetable, exams & GPA",
-            "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Aggregates 37 official university & college channels with ETag delta sync, connects directly to jwglweixin.bupt.edu.cn with local AES-128 encryption and iOS Keychain storage (zero third-party relay), and turns notices or exams into local tasks in one tap.",
+            "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Pure Machined Titanium Light & Smoked Titanium Dark dual-mode UI, High-Density Bento Home, 37 official university & college channels with ETag delta sync, and direct AES-128 encrypted academic sync (zero third-party relay).",
             "iconURL": f"{base}/assets/icon.png",
             "tintColor": "#141416",
             "category": "education",
-            "versions": [
-                {
-                    "version": ver,
-                    "buildVersion": build,
-                    "date": dt,
-                    "localizedDescription": notes,
-                    "downloadURL": f"{base}/downloads/{ipa}",
-                    "size": int(size),
-                    "sha256": sha,
-                    "minOSVersion": min_os
-                }
-            ],
+            "versions": [new_entry] + prior_versions[:8],
             "appPermissions": {
                 "entitlements": [],
                 "privacy": {}
             }
         }
     ],
-    "news": []
+    "news": [
+        {
+            "title": f"CampusBoard {ver} Released",
+            "identifier": f"release-{ver}-{build}",
+            "caption": "Pure Titanium Light, Smoked Titanium Dark & High-Density Bento Home.",
+            "date": dt,
+            "tintColor": "#1C1E24",
+            "notify": True,
+            "url": f"{base}/#updates"
+        }
+    ]
 }
 with open(out, "w", encoding="utf-8") as f:
     json.dump(source, f, ensure_ascii=False, indent=2)
@@ -207,6 +229,7 @@ if [[ "$PUBLISH_DOCS" == "yes" ]]; then
   DOCS_DIR="$PROJECT_DIR/docs"
   mkdir -p "$DOCS_DIR/downloads" "$DOCS_DIR/assets"
   cp -f "$IPA_PATH" "$DOCS_DIR/downloads/$IPA_NAME"
+  cp -f "$IPA_PATH" "$DOCS_DIR/downloads/CampusBoard-latest.ipa"
   cp -f "$DIST_DIR/CampusBoard-${VERSION}.sha256" "$DOCS_DIR/downloads/CampusBoard-${VERSION}.sha256"
   cp -f "$DIST_DIR/source.json" "$DOCS_DIR/source.json"
   if [[ -f "$ICON_SRC" ]]; then

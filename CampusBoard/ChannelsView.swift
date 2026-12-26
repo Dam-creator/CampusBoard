@@ -1,97 +1,133 @@
 import SwiftUI
 
-struct ChannelsView:View {
-    @EnvironmentObject private var store:FeedStore
-    @EnvironmentObject private var prefs:ChannelPreferences
+struct ChannelsView: View {
+    @EnvironmentObject private var store: FeedStore
+    @EnvironmentObject private var prefs: ChannelPreferences
     @State private var query = ""
-    @State private var selectedGroup: ChannelGroup?
-    @State private var collapsed = Set<ChannelGroup>()
-    var body:some View {
+    @State private var searching = false
+    @State private var group: ChannelGroup? = .college
+    private let shortcuts = [
+        ("北京邮电大学", "官微", "building.columns.fill"), ("北邮微教务", "微教务", "calendar"),
+        ("北京邮电大学图书馆", "图书馆", "book.closed"), ("北邮就业创业", "就业", "briefcase"),
+        ("北邮研究生院", "研院", "graduationcap")
+    ]
+
+    private var primary: Channel { ChannelCatalog.channel(prefs.primaryCollege ?? "北邮信息与通信工程学院") }
+    private var results: [Channel] {
+        store.channels.filter { item in
+            if !query.isEmpty { return item.matches(query) }
+            if let group { return item.group == group && item.id != primary.id }
+            return prefs.followedAccounts.contains(item.id)
+        }
+    }
+
+    var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment:.leading,spacing:15) {
-                    CampusHeader(title:"学院与频道",eyebrow:"COLLEGES & CHANNELS / \(store.channels.count) 频道") { EmptyView() }
-                    CampusSearch(query:$query,prompt:"搜索学院、简称或拼音首字母")
-                    ScrollView(.horizontal) {
-                        HStack(spacing:6) {
-                            Button { withAnimation(.snappy(duration:0.2)) { selectedGroup = nil } } label:{
-                                CampusChip(text:"全部 \(store.channels.count)",active:selectedGroup == nil)
-                            }
-                            ForEach(ChannelGroup.allCases,id:\.self) { group in
-                                let count = store.channels.filter { $0.group == group }.count
-                                Button { withAnimation(.snappy(duration:0.2)) { selectedGroup = selectedGroup == group ? nil : group } } label:{
-                                    CampusChip(text:"\(group.shortLabel) \(count)",active:selectedGroup == group)
-                                }
-                            }
-                        }.buttonStyle(.plain)
-                    }.scrollIndicators(.hidden)
-                    let channels = store.channels.filter { $0.matches(query) && (selectedGroup == nil || $0.group == selectedGroup) }
-                    let followed = channels.filter { prefs.followedAccounts.contains($0.id) }
-                    if !followed.isEmpty {
-                        Text("我的关注").font(.headline)
-                        ScrollView(.horizontal) {
-                            HStack {
-                                ForEach(followed) { channel in
-                                    NavigationLink { ChannelDetailView(channel:channel) } label:{
-                                        Label(channel.shortName,systemImage:prefs.primaryCollege == channel.id ? "star.fill" : channel.icon).font(.subheadline.bold()).glassCard(14)
-                                    }.buttonStyle(.plain)
-                                }
-                            }
-                        }.scrollIndicators(.hidden)
+                LazyVStack(alignment: .leading, spacing: 13) {
+                    CampusHeader(title: "学院与官方", eyebrow: "\(store.channels.count) CHANNELS") {
+                        Button {
+                            withAnimation(.snappy) { searching.toggle(); query = "" }
+                        } label: { CampusRoundIcon(icon: searching ? "xmark" : "magnifyingglass") }
+                        .buttonStyle(.plain).accessibilityLabel(searching ? "关闭搜索" : "搜索频道")
                     }
-                    if channels.isEmpty { ContentUnavailableView.search(text:query) }
-                    ForEach(ChannelGroup.allCases,id:\.self) { group in
-                        let subset = channels.filter { $0.group == group }
-                        if !subset.isEmpty {
-                            let expanded = !collapsed.contains(group) || !query.isEmpty || selectedGroup != nil
-                            Button {
-                                withAnimation { if !collapsed.insert(group).inserted { collapsed.remove(group) } }
-                            } label:{
-                                HStack {
-                                    Text(group.rawValue).font(.headline)
-                                    Text("\(subset.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                    Spacer()
-                                    Image(systemName:expanded ? "chevron.up" : "chevron.down").font(.caption.bold())
-                                }.contentShape(Rectangle())
-                            }.buttonStyle(.plain).disabled(!query.isEmpty || selectedGroup != nil)
-                            if expanded {
-                                LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:11) {
-                                    ForEach(subset) { channel in ChannelTile(channel:channel) }
-                                }
-                            }
+                    if searching || !query.isEmpty {
+                        CampusSearch(query: $query, prompt: "搜索全部频道、简称或拼音首字母")
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    if query.isEmpty {
+                        officialLinks
+                        college
+                        CampusUnderlineTabs(values: ChannelGroup.allCases.map(Optional.some) + [nil], selection: $group) {
+                            $0?.shortLabel ?? "我的关注"
                         }
                     }
-                }.padding(.horizontal,16).padding(.top,10).padding(.bottom,22)
-            }.scrollDismissesKeyboard(.interactively).background { CampusBackdrop() }.toolbar(.hidden,for:.navigationBar)
+                    let items = results
+                    if items.isEmpty {
+                        if !query.isEmpty { ContentUnavailableView.search(text: query) }
+                        else { ContentUnavailableView("还没有关注频道", systemImage: "star", description: Text("轻点频道右上角的星标即可关注。")) }
+                    }
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                        ForEach(items) { channel in ChannelTile(channel: channel) }
+                    }
+                }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 92)
+            }.scrollDismissesKeyboard(.interactively).campusRoot()
+        }
+    }
+
+    private var officialLinks: some View {
+        HStack(spacing: 0) {
+            ForEach(shortcuts.indices, id: \.self) { index in
+                let info = shortcuts[index]
+                let channel = ChannelCatalog.channel(info.0)
+                let recent = store.entries(for: channel).contains {
+                    guard let date = $0.date else { return false }
+                    return (-172800...0).contains(date.timeIntervalSinceNow)
+                }
+                if index > 0 { Spacer(minLength: 0) }
+                NavigationLink { ChannelDetailView(channel: channel) } label: {
+                    VStack(spacing: 6) {
+                        Image(systemName: info.2).font(.system(size: 18, weight: .medium))
+                            .frame(width: 46, height: 46).background { CampusGlass(radius: 15) }
+                            .overlay(alignment: .topTrailing) {
+                                if recent { Circle().frame(width: 6, height: 6).padding(5) }
+                            }
+                        Text(info.1).font(.system(size: 11, weight: .semibold))
+                    }.frame(minWidth: 52)
+                }.buttonStyle(.plain).accessibilityLabel(info.1 + (recent ? "，近两天有更新" : ""))
+            }
+        }.padding(.horizontal, 3)
+    }
+
+    private var college: some View {
+        let entries = store.entries(for: primary)
+        let count = entries.filter { $0.date.map(CampusTime.calendar.isDateInToday) ?? false }.count
+        return NavigationLink { ChannelDetailView(channel: primary) } label: {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    CampusEyebrow(text: "MY COLLEGE · \(primary.shortName)")
+                    Spacer()
+                    HeroBadge(text: count > 0 ? "今日 +\(count)" : "\(entries.count) 篇")
+                }
+                Text(primary.accountName).font(.system(size: 16, weight: .bold))
+                HStack {
+                    Text("最新：\(entries.first?.title ?? "暂无动态")").lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.right")
+                }.font(.caption).foregroundStyle(.secondary)
+            }.obsidian(16)
+        }.buttonStyle(.plain).contextMenu {
+            Menu("选择主学院") {
+                ForEach(store.channels.filter { $0.group == .college }) { item in
+                    Button(item.accountName) { if prefs.primaryCollege != item.id { prefs.choose(item) } }
+                }
+            }
+            Button(prefs.followedAccounts.contains(primary.id) ? "取消关注" : "关注学院") { prefs.toggle(primary) }
         }
     }
 }
 
-private struct ChannelTile:View {
-    let channel:Channel
-    @EnvironmentObject private var store:FeedStore
-    @EnvironmentObject private var prefs:ChannelPreferences
-    var body:some View {
-        let entries = store.entries(for:channel)
+private struct ChannelTile: View {
+    let channel: Channel
+    @EnvironmentObject private var store: FeedStore
+    @EnvironmentObject private var prefs: ChannelPreferences
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let entries = store.entries(for: channel)
+        let today = entries.first?.date.map(CampusTime.calendar.isDateInToday) ?? false
         let following = prefs.followedAccounts.contains(channel.id)
-        NavigationLink { ChannelDetailView(channel:channel) } label:{
-            VStack(alignment:.leading,spacing:8) {
-                HStack(spacing: 6) {
-                    Image(systemName:channel.icon).frame(width:30,height:30).background(.primary.opacity(0.07),in:Circle())
-                    CampusChip(text:"\(entries.count)")
-                }
-                .padding(.trailing, 32)
-                HStack(spacing:3) {
-                    Text(channel.shortName).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                    Spacer(minLength:0)
-                    Text(entries.first?.stamp ?? "—").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                }
-                Text(entries.first?.title ?? "暂无动态").font(.caption).lineLimit(2,reservesSpace:true).foregroundStyle(.secondary)
-            }.glassCard(13)
-        }.buttonStyle(.plain).overlay(alignment:.topTrailing) {
-            Button { prefs.toggle(channel) } label:{
-                Image(systemName:following ? "star.fill" : "star").frame(width:44,height:44).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel(following ? "取消关注" : "关注")
+        NavigationLink { ChannelDetailView(channel: channel) } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                CampusChip(text: today ? "今日新发" : "\(entries.count) 篇", active: today, small: true)
+                Text(channel.shortName).font(.system(size: 16, weight: .bold)).lineLimit(1)
+                Text(entries.first?.title ?? "暂无动态").font(.caption).lineLimit(1).foregroundStyle(.secondary)
+            }.glassCard(12)
+        }.buttonStyle(.plain).overlay(alignment: .topTrailing) {
+            Button { prefs.toggle(channel) } label: {
+                Image(systemName: following ? "star.fill" : "star").font(.system(size: 14))
+                    .foregroundStyle(following ? CampusPalette.ink(scheme) : CampusPalette.muted(scheme).opacity(0.6))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel((following ? "取消关注" : "关注") + channel.shortName)
         }
     }
 }
@@ -117,6 +153,7 @@ struct ChannelDetailView:View {
                 CampusSearch(query:$filters.query,prompt:"搜索本频道")
                 FeedResults(filters:filters,channel:channel)
             }.padding(16)
-        }.navigationTitle(channel.shortName).navigationBarTitleDisplayMode(.inline).background { CampusBackdrop() }
+        }.toolbar(.hidden, for: .tabBar).navigationTitle(channel.shortName).navigationBarTitleDisplayMode(.inline).background { CampusBackdrop() }
     }
 }
+

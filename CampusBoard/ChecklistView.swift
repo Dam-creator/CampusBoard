@@ -1,168 +1,115 @@
 import SwiftUI
 
+extension TaskStore {
+    var pending: [CampusTask] {
+        tasks.filter { !$0.isComplete }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+    }
+
+    func toggle(_ task: CampusTask) {
+        var updated = task
+        updated.isComplete.toggle()
+        save(updated)
+    }
+}
+
+func taskDueTag(_ date: Date) -> String {
+    let days = CampusTime.days(to: date)
+    return days == 0 ? "今" : days < 0 ? "逾\(-days)d" : "\(days)d"
+}
+
 struct ChecklistView: View {
     @EnvironmentObject private var taskStore: TaskStore
+    @Environment(\.colorScheme) private var scheme
     @State private var editingTask: CampusTask?
-    private var tasks: [CampusTask] { taskStore.tasks }
+    @State private var draft = ""
+    @FocusState private var focused: Bool
 
-    private var openTasks: [CampusTask] {
-        tasks.filter { !$0.isComplete }.sorted {
-            ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture)
+    private func addTask() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty {
+            editingTask = CampusTask(sourceKind: .manual)
+        } else {
+            taskStore.save(CampusTask(title: text, sourceKind: .manual))
+            draft = ""
         }
+        focused = false
     }
 
     var body: some View {
+        let pending = taskStore.pending
+        let completed = taskStore.tasks.filter(\.isComplete)
         VStack(spacing: 12) {
-            CampusHeader(title: "待办清单", eyebrow: "TASKS & DDL") {
-                if !tasks.isEmpty {
-                    Button(action: addTask) { CampusRoundIcon(icon: "plus") }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("新增待办")
-                }
+            CampusHeader(title: "待办清单", eyebrow: "TASKS · 待完成 \(pending.count) · 已完成 \(completed.count)") {
+                Button { editingTask = CampusTask(sourceKind: .manual) } label: { CampusRoundIcon(icon: "calendar.badge.plus") }
+                    .buttonStyle(.plain).accessibilityLabel("添加带截止时间的待办")
             }
-            .padding(.horizontal, 16)
-
             HStack {
-                CampusChip(text:"待完成 \(openTasks.count)",active:true)
-                CampusChip(text:"已完成 \(tasks.count - openTasks.count)")
-                Spacer()
-                CampusChip(text:"共 \(tasks.count) 项")
-            }.padding(.horizontal,16)
-
-            if tasks.isEmpty {
-                ScrollView {
-                    emptyState.padding(.horizontal, 16).padding(.vertical, 3)
+                TextField("快速添加待办", text: $draft).font(.subheadline).focused($focused)
+                    .submitLabel(.done).onSubmit(addTask).padding(.leading, 10)
+                Button(action: addTask) {
+                    Image(systemName: "plus").font(.headline).frame(width: 36, height: 36)
+                        .foregroundStyle(CampusPalette.pillInk(scheme)).background(CampusPalette.pillFill(scheme), in: Circle())
+                }.buttonStyle(.plain).accessibilityLabel("添加待办")
+            }.glassCard(7)
+            List {
+                if taskStore.tasks.isEmpty {
+                    ContentUnavailableView("还没有待办", systemImage: "checklist", description: Text("输入事项后按回车，或从课表和资讯加入待办。"))
+                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
-            } else {
-                taskList
-            }
+                taskRows("未完成", pending)
+                taskRows("已完成", completed)
+            }.listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively)
+                .contentMargins(.bottom, 92, for: .scrollContent)
         }
-        .padding(.top, 10)
-        .background { CampusBackdrop() }
+        .padding(.horizontal, 16).padding(.top, 10).campusRoot()
         .sheet(item: $editingTask) { task in
             TaskEditor(task: task, isNew: task.title.isEmpty, save: taskStore.save)
         }
     }
 
-    private var taskList: some View {
-        List {
-            let pending = openTasks
-            if !pending.isEmpty {
-                Section {
-                    taskRows(pending)
-                } header: {
-                    sectionTitle("未完成", count: pending.count)
-                }
-            }
-            let completed = tasks.filter(\.isComplete)
-            if !completed.isEmpty {
-                Section {
-                    taskRows(completed)
-                } header: {
-                    sectionTitle("已完成", count: completed.count)
-                }
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 13) {
-            Image(systemName: "checklist")
-                .font(.system(size: 33, weight: .light))
-                .frame(width: 76, height: 76)
-                .background { CampusGlass(radius: 27, raised: true) }
-                .accessibilityHidden(true)
-
-            Text("还没有待办").font(.title2.bold())
-            Text("把活动报名和提交截止日期记在这里。")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button(action: addTask) { Label("新增待办", systemImage: "plus") }
-                .buttonStyle(CampusActionStyle())
-                .padding(.top, 7)
-        }
-        .padding(24)
-        .padding(.vertical, 11)
-        .frame(maxWidth: .infinity)
-        .background { CampusGlass(radius: 24) }
-    }
-
-    private func sectionTitle(_ title: String, count: Int) -> some View {
-        HStack(spacing: 8) {
-            Text(title).font(.headline)
-            Text(count, format: .number)
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func taskRows(_ rows: [CampusTask]) -> some View {
-        ForEach(rows) { task in
-            HStack(spacing: 8) {
-                Button {
-                    var updated = task
-                    updated.isComplete.toggle()
-                    taskStore.save(updated)
-                } label: {
-                    Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
-                        .font(.title3.weight(.medium))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(task.isComplete ? "标为未完成" : "标为已完成")
-
-                Button {
-                    editingTask = task
-                } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(task.title)
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(task.isComplete ? .secondary : .primary)
-                            .strikethrough(task.isComplete)
-                        if let label = task.sourceLabel {
-                            Text(label).font(.caption).foregroundStyle(.secondary)
-                        }
-                        if let date = task.dueDate {
-                            if !task.isComplete {
-                                let n = CampusTime.days(to:date)
-                                CampusChip(text:n < 0 ? "已逾期" : n == 0 ? "今天截止" : "剩 \(n) 天",active:n <= 0)
+    @ViewBuilder private func taskRows(_ title: String, _ rows: [CampusTask]) -> some View {
+        if !rows.isEmpty {
+            CampusEyebrow(text: "\(title) · \(rows.count)")
+                .listRowInsets(EdgeInsets(top: 12, leading: 4, bottom: 8, trailing: 0))
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            ForEach(rows) { task in
+                let first = task.id == rows.first?.id
+                let last = task.id == rows.last?.id
+                HStack(spacing: 2) {
+                    Button { taskStore.toggle(task) } label: {
+                        Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
+                            .font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(task.isComplete ? "标为未完成" : "标为已完成")
+                    Button { editingTask = task } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(task.title).font(.subheadline.weight(.semibold)).strikethrough(task.isComplete)
+                                    .foregroundStyle(task.isComplete ? CampusPalette.muted(scheme) : CampusPalette.ink(scheme))
+                                let meta = [task.sourceLabel, task.dueDate.map { CampusTime.format($0, "M.d HH:mm") }]
+                                    .compactMap { $0 }.joined(separator: " · ")
+                                if !meta.isEmpty { Text(meta).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
                             }
-                            Label(date.formatted(.dateTime.year().month().day()), systemImage: "calendar")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                            Spacer()
+                            if let date = task.dueDate, !task.isComplete {
+                                CampusChip(text: taskDueTag(date), active: CampusTime.days(to: date) <= 0, small: true)
+                                    .monospacedDigit()
+                            }
+                        }.frame(minHeight: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
-            }
-            .padding(.vertical, 6)
-            .padding(.trailing, 14)
-            .background { CampusGlass(radius: 17, raised: !task.isComplete) }
-            .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 14))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .swipeActions {
-                Button("删除", role: .destructive) {
-                    taskStore.delete(task)
-                }
-            }
-            .accessibilityAction(named: Text("删除")) {
-                taskStore.delete(task)
+                .padding(.vertical, 6).padding(.trailing, 14)
+                .overlay(alignment: .bottom) { if !last { CampusHairline().padding(.horizontal, 14) } }
+                .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                .listRowBackground(
+                    UnevenRoundedRectangle(topLeadingRadius: first ? 20 : 0, bottomLeadingRadius: last ? 20 : 0,
+                                           bottomTrailingRadius: last ? 20 : 0, topTrailingRadius: first ? 20 : 0)
+                        .fill(CampusPalette.surface(scheme))
+                )
+                .swipeActions { Button("删除", role: .destructive) { taskStore.delete(task) }.tint(.gray) }
+                .accessibilityAction(named: Text("删除")) { taskStore.delete(task) }
             }
         }
     }
-
-    private func addTask() {
-        editingTask = CampusTask(sourceKind:.manual)
-    }
-
 }
 
 private struct TaskEditor: View {
@@ -218,3 +165,4 @@ private struct TaskEditor: View {
         }
     }
 }
+

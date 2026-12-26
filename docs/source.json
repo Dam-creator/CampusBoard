@@ -12,11 +12,21 @@
       "bundleIdentifier": "dev.johndan.campusboard",
       "developerName": "CampusBoard",
       "subtitle": "BUPT channels, direct timetable, exams & GPA",
-      "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Aggregates 37 official university & college channels with ETag delta sync, connects directly to jwglweixin.bupt.edu.cn with local AES-128 encryption and iOS Keychain storage (zero third-party relay), and turns notices or exams into local tasks in one tap.",
+      "localizedDescription": "Native SwiftUI iOS client for Beijing University of Posts and Telecommunications. Pure Machined Titanium Light & Smoked Titanium Dark dual-mode UI, High-Density Bento Home, 37 official university & college channels with ETag delta sync, and direct AES-128 encrypted academic sync (zero third-party relay).",
       "iconURL": "https://dam-creator.github.io/CampusBoard/assets/icon.png",
       "tintColor": "#141416",
       "category": "education",
       "versions": [
+        {
+          "version": "2.0.0",
+          "buildVersion": "7",
+          "date": "2026-12-25T15:30:35Z",
+          "localizedDescription": "2.0.0: Pure Machined Titanium Light & Converged Smoked Titanium Dark dual-mode UI, High-Density Bento Home (next class + progress + exam/GPA + 3 inline checkable DDLs + 4-row hairline feed), 5 monochrome official channel squircles, single-hero Academics with 3-tier monochrome timetable & floating course bar, plus built-in live update checker.",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.0.0.ipa",
+          "size": 1573563,
+          "sha256": "501dfb6e44268491234ed0df66f9c772fc1469690c6648aa4d3087ef379fece8",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.0.0",
           "buildVersion": "6",
@@ -34,5 +44,15 @@
       }
     }
   ],
-  "news": []
+  "news": [
+    {
+      "title": "CampusBoard 2.0.0 Released",
+      "identifier": "release-2.0.0-7",
+      "caption": "Pure Titanium Light, Smoked Titanium Dark & High-Density Bento Home.",
+      "date": "2026-12-25T15:30:35Z",
+      "tintColor": "#1C1E24",
+      "notify": true,
+      "url": "https://dam-creator.github.io/CampusBoard/#updates"
+    }
+  ]
 }
