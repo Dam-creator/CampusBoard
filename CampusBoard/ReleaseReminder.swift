@@ -77,3 +77,50 @@ struct ReleaseNotice: ViewModifier {
         }
     }
 }
+
+/// Lightweight remote service notice from Beijing server (hidden completely when active == false).
+struct ServiceNoticePayload: Decodable, Equatable {
+    let active: Bool
+    let id: String
+    let title: String
+    let body: String
+    let url: String?
+}
+
+@MainActor final class ServiceNoticeStore: ObservableObject {
+    @Published private(set) var current: ServiceNoticePayload?
+    private let defaults: UserDefaults
+    private var nextCheck = Date.distantPast
+    private var checking = false
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    func foreground() async {
+        guard !checking, Date() >= nextCheck else { return }
+        checking = true
+        defer { checking = false }
+        do {
+            let url = URL(string: ByraRelease.mirrorBase + "/api/notice.json")!
+            let reply = try await PublicHTTP.get(url, limit: 4096, timeout: 5)
+            let notice = try JSONDecoder().decode(ServiceNoticePayload.self, from: reply.data)
+            nextCheck = Date().addingTimeInterval(1800)
+            let dismissed = defaults.string(forKey: "serviceNotice.dismissedID")
+            if notice.active, !notice.id.isEmpty, !notice.title.isEmpty, dismissed != notice.id {
+                current = notice
+            } else {
+                current = nil
+            }
+        } catch {
+            nextCheck = Date().addingTimeInterval(600)
+        }
+    }
+
+    func dismiss() {
+        if let id = current?.id, !id.isEmpty {
+            defaults.set(id, forKey: "serviceNotice.dismissedID")
+        }
+        current = nil
+    }
+}

@@ -53,7 +53,7 @@ struct FeedSourcesView: View {
                                     Label(source.name, systemImage: store.selected.id == source.id ? "checkmark.circle.fill" : "circle")
                                 }
                                 Spacer()
-                                if !source.isDefault {
+                                if !source.isBuiltin {
                                     Menu {
                                         Button("编辑") { edit = source }
                                         Button("删除", role: .destructive) { Task { await store.delete(source) } }
@@ -70,7 +70,9 @@ struct FeedSourcesView: View {
                     Button("添加自定义 JSON 源", systemImage: "plus") { edit = FeedSource(name: "", url: FeedSource.builtin.url) }
                 } header: { Text("资讯来源") } footer: {
                     if store.selected.isDefault {
-                        Text("默认直连北邮 \(OfficialPage.all.count) 个公开栏目。开启补充后，另从北邮信息差读取公众号文章和活动信息。")
+                        Text("默认直连北邮 \(OfficialPage.all.count) 个公开栏目；也可切换「北京节点极速聚合」单请求毫秒级同步。")
+                    } else if store.selected.id == FeedSource.beijingMirror.id {
+                        Text("由自建北京轻量服务器每 15 分钟聚合 10 个北邮官方栏目并缓存，支持 304 增量同步。")
                     } else {
                         Text(store.selected.url.host ?? "自定义源")
                     }
@@ -197,19 +199,14 @@ private struct ActivityPreferences: View {
 
     var body: some View {
         Section {
-            if usage.target != nil || usage.allowedHost != nil {
-                Toggle("自愿参与使用统计", isOn: Binding(get: { usage.allowedHost != nil },
-                                                set: { usage.choose($0) }))
-                    .disabled(usage.target == nil && usage.allowedHost == nil)
-            } else {
-                Label(usage.available ? "统计服务未启用" : "统计服务暂不可用", systemImage: "hand.raised")
-                    .foregroundStyle(.secondary)
-            }
+            Toggle("匿名活跃统计", isOn: Binding(get: { usage.enabled },
+                                             set: { usage.choose($0) }))
+                .disabled(usage.target == nil && !usage.enabled)
         } header: { Text("隐私") } footer: {
-            if let host = usage.target?.host ?? usage.allowedHost {
-                Text("开启后，每个活跃日向 \(host) 发送日期、版本和按日、周、月更换的随机码，仅用于计算活跃安装数。关闭后即停止。不会发送账号、学号、课表或笔记。")
+            if let host = usage.target?.host {
+                Text("仅用于计算总体日活/周活/月活与版本分布。每个活跃日仅向 \(host) 发送日期、版本号与按周期轮换的随机码，绝不采集学号、账号、设备标识、课表或笔记。可随时关闭。")
             } else {
-                Text("默认关闭。未经你的同意，Byra 不会上报使用统计。")
+                Text("当前未配置远程统计端点。")
             }
         }
     }

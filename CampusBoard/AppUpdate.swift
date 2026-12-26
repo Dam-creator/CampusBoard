@@ -29,13 +29,16 @@ struct ByraRelease: Decodable {
     let size: Int
     let localizedDescription: String?
     static let bundleID = "dev.johndan.campusboard"
+    static let mirrorBase = "https://47.94.250.140/byra"
     static let base = "https://dam-creator.github.io/CampusBoard"
+    static let mirrorManifest = URL(string: mirrorBase + "/source.json")!
     static let manifest = URL(string: base + "/source.json")!
     static let backup = URL(string: "https://raw.githubusercontent.com/Dam-creator/CampusBoard/main/docs/source.json")!
+    static let allowedBases = [mirrorBase, base]
     var fileName: String { "CampusBoard-\(version).ipa" }
     private var validPackage: Bool {
         ReleaseVersion(version, build: buildVersion) != nil &&
-            downloadURL == "\(Self.base)/downloads/\(fileName)" &&
+            Self.allowedBases.contains { downloadURL == "\($0)/downloads/\(fileName)" } &&
             (1...100_000_000).contains(size) &&
             sha256.utf8.count == 64 && sha256.allSatisfy { $0.isASCII && $0.isHexDigit }
     }
@@ -84,7 +87,8 @@ struct ByraRelease: Decodable {
 
     static func check(version: String, build: String) async throws -> Self? {
         guard let local = ReleaseVersion(version, build: build) else { throw PublicFailure.invalidRelease }
-        for url in [manifest, backup] {
+        let sources = [mirrorManifest, manifest, backup]
+        for url in sources {
             do {
                 let reply = try await PublicHTTP.get(url, limit: 500_000, timeout: 6)
                 return try latest(reply.data, local: local, os: ProcessInfo.processInfo.operatingSystemVersion)

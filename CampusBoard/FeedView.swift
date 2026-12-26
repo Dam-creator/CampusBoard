@@ -4,6 +4,7 @@ struct FeedView: View {
     @EnvironmentObject private var store: FeedStore
     @EnvironmentObject private var prefs: ChannelPreferences
     @EnvironmentObject private var academics: AcademicsStore
+    @EnvironmentObject private var notice: ServiceNoticeStore
     @State private var filters = FeedFilters()
     @State private var sources = ProcessInfo.processInfo.arguments.contains("-preview-sources")
     @State private var options = false
@@ -34,6 +35,29 @@ struct FeedView: View {
                         if searching || !filters.query.isEmpty {
                             CampusSearch(query: $filters.query, prompt: "搜索资讯、学院与正文")
                                 .transition(.move(edge: .top).combined(with: .opacity))
+                        }
+                        if let alert = notice.current {
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: "megaphone")
+                                    .font(.footnote.weight(.semibold))
+                                    .padding(.top, 2)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(alert.title).font(.subheadline.weight(.semibold))
+                                    if !alert.body.isEmpty {
+                                        Text(alert.body).font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                    if let raw = alert.url, let link = secureLink(raw) {
+                                        Link("查看详情 ↗", destination: link).font(.caption.weight(.medium))
+                                    }
+                                }
+                                Spacer(minLength: 4)
+                                Button { withAnimation(.snappy) { notice.dismiss() } } label: {
+                                    Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                }.buttonStyle(.plain).accessibilityLabel("关闭公告")
+                            }
+                            .padding(13)
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.08)))
                         }
                         HomeBento()
                         quickFilters.id("demo-feed-anchor")

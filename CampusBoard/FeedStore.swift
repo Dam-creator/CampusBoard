@@ -8,10 +8,13 @@ struct FeedSource: Identifiable, Codable, Equatable {
     var url: URL
     static let builtin = FeedSource(id: UUID(uuidString:"99BC1C7C-7273-4E97-AD41-58663A4AB72C")!,
                                     name: "北邮官网直连", url: OfficialPage.all[0].url)
+    static let beijingMirror = FeedSource(id: UUID(uuidString:"5B1E2A7F-8D4C-4F1E-9A2B-479425014001")!,
+                                          name: "北京节点极速聚合", url: URL(string: "https://47.94.250.140/byra/api/articles.json")!)
     // Preserve the 2.3 cache key. Never contact this host unless the user opts in.
     static let legacy = FeedSource(id: UUID(uuidString:"79CB9BF0-5CB7-4C25-879E-F5F2205C25DA")!,
                                   name: "公众号补充源", url: URL(string:"https://bupt-board.pages.dev/articles.json")!)
     var isDefault: Bool { id == Self.builtin.id }
+    var isBuiltin: Bool { id == Self.builtin.id || id == Self.beijingMirror.id }
 }
 
 struct FeedEndpoint: Identifiable {
@@ -156,15 +159,17 @@ private struct FeedSnapshot {
         self.directory = directory
         self.loader = loader
         let saved = (try? JSONDecoder().decode([FeedSource].self, from: defaults.data(forKey:"feedSources") ?? Data())) ?? []
-        var ids: Set<UUID> = [FeedSource.builtin.id, FeedSource.legacy.id]
+        var ids: Set<UUID> = [FeedSource.builtin.id, FeedSource.beijingMirror.id, FeedSource.legacy.id]
         let custom = saved.filter { ids.insert($0.id).inserted && secureLink($0.url.absoluteString) == $0.url }
-        sources = [.builtin] + custom
-        selected = custom.first { $0.id.uuidString == defaults.string(forKey:"selectedFeed") } ?? .builtin
+        let allSources: [FeedSource] = [.builtin, .beijingMirror] + custom
+        sources = allSources
+        let storedID = defaults.string(forKey: "selectedFeed")
+        selected = allSources.first { $0.id.uuidString == storedID } ?? .builtin
         supplement = defaults.bool(forKey: "includeWechatFeed")
     }
 
     func save(_ source: FeedSource) async {
-        guard !source.isDefault, source.id != FeedSource.legacy.id, secureLink(source.url.absoluteString) == source.url else { return }
+        guard !source.isBuiltin, source.id != FeedSource.legacy.id, secureLink(source.url.absoluteString) == source.url else { return }
         if let i = sources.firstIndex(where: { $0.id == source.id }) {
             if sources[i].url != source.url { try? FileManager.default.removeItem(at: FeedEndpoint(source).file(directory)) }
             sources[i] = source
@@ -174,7 +179,7 @@ private struct FeedSnapshot {
     }
 
     func delete(_ source: FeedSource) async {
-        guard !source.isDefault else { return }
+        guard !source.isBuiltin else { return }
         sources.removeAll { $0.id == source.id }
         try? FileManager.default.removeItem(at: FeedEndpoint(source).file(directory))
         persist()
@@ -188,7 +193,7 @@ private struct FeedSnapshot {
     }
 
     private func persist() {
-        defaults.set(try? JSONEncoder().encode(sources.filter { !$0.isDefault }),forKey:"feedSources")
+        defaults.set(try? JSONEncoder().encode(sources.filter { !$0.isBuiltin }),forKey:"feedSources")
     }
 
     func select(_ source: FeedSource) async {

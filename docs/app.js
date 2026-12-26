@@ -1,5 +1,8 @@
 (() => {
-  const SOURCE_URL = "https://dam-creator.github.io/CampusBoard/source.json";
+  const SOURCE_URL = window.location.protocol.startsWith("http")
+    ? new URL("./source.json", window.location.href).href
+    : "https://dam-creator.github.io/CampusBoard/source.json";
+  const BEIJING_HEALTH_URL = "https://47.94.250.140/byra/api/health.json";
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ------------------------------------------------------------------------
@@ -785,10 +788,87 @@
     const closeUpdateBtns = document.querySelectorAll("[data-close-update]");
     const shaEl = document.getElementById("sha256-value");
 
-    let liveIpaName = "CampusBoard-2.4.0.ipa";
+    let liveIpaName = "CampusBoard-2.5.0.ipa";
+    let liveIpaHref = "./downloads/CampusBoard-2.5.0.ipa";
+    let liveIpaSize = "2.5 MB";
+    let liveIpaVersion = "2.5.0";
+    let liveIpaSha = "";
+
+    let liveApkName = "Byra-Android-2.5.0.apk";
+    let liveApkHref = "./downloads/Byra-Android-2.5.0.apk";
+    let liveApkSize = "Direct APK";
+    let liveApkVersion = "2.5.0";
+    let liveApkSha = "";
+
+    const isAndroidUA = /Android/i.test(navigator.userAgent);
+    let activePlatform = isAndroidUA ? "android" : "ios";
+
+    const modalDlBtn = document.getElementById("modal-dl-btn");
+    const modalDlTitle = document.getElementById("modal-dl-title");
+    const modalDlMeta = document.getElementById("modal-dl-meta");
+    const modalDlTag = document.getElementById("modal-dl-tag");
+    const modalSubtitle = document.getElementById("modal-subtitle");
+
+    function syncModalDownload(isAndroidTab) {
+      if (!modalDlBtn) return;
+      if (isAndroidTab) {
+        modalDlBtn.setAttribute("href", liveApkHref);
+        modalDlBtn.setAttribute("download", liveApkName);
+        if (modalDlTitle) modalDlTitle.textContent = "下载最新 Android 安装包";
+        if (modalDlMeta) modalDlMeta.textContent = `${liveApkName} · ${liveApkSize}`;
+        if (modalDlTag) modalDlTag.textContent = `v${liveApkVersion}`;
+        if (modalSubtitle) modalSubtitle.textContent = `Android 8+ · v${liveApkVersion} · ${liveApkSize} · 永久免签`;
+      } else {
+        modalDlBtn.setAttribute("href", liveIpaHref);
+        modalDlBtn.setAttribute("download", liveIpaName);
+        if (modalDlTitle) modalDlTitle.textContent = "下载最新 iOS 安装包";
+        if (modalDlMeta) modalDlMeta.textContent = `${liveIpaName} · ${liveIpaSize}`;
+        if (modalDlTag) modalDlTag.textContent = `v${liveIpaVersion}`;
+        if (modalSubtitle) modalSubtitle.textContent = `iOS 17+ · v${liveIpaVersion} · ${liveIpaSize} · 自动续签`;
+      }
+    }
+
+    function applyPlatform(platform) {
+      activePlatform = platform === "android" ? "android" : "ios";
+      const isAnd = activePlatform === "android";
+      document.querySelectorAll("[data-platform-select]").forEach((btn) => {
+        const active = btn.getAttribute("data-platform-select") === activePlatform;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      });
+      document.querySelectorAll("[data-platform-cta]").forEach((el) => {
+        el.textContent = isAnd ? "Install APK" : "Install";
+      });
+      document.querySelectorAll("[data-platform-os]").forEach((el) => {
+        el.textContent = isAnd ? "Android 8+" : "iOS 17+";
+      });
+      document.querySelectorAll("[data-live-size]").forEach((el) => {
+        el.textContent = isAnd ? liveApkSize : liveIpaSize;
+      });
+      document.querySelectorAll("[data-platform-install-title]").forEach((el) => {
+        el.textContent = isAnd ? "Install on Android" : "Install on iPhone";
+      });
+      document.querySelectorAll("[data-platform-install-desc]").forEach((el) => {
+        el.textContent = isAnd
+          ? "Direct signed APK — zero sideloading tools, never expires, in-app 1-tap updates."
+          : "Follow the Chinese guide for SideStore or Sideloadly.";
+      });
+      if (shaEl) {
+        const sha = isAnd ? liveApkSha : liveIpaSha;
+        if (sha) shaEl.textContent = sha;
+      }
+      syncModalDownload(isAnd);
+    }
+
+    document.querySelectorAll("[data-platform-select]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyPlatform(btn.getAttribute("data-platform-select"));
+      });
+    });
 
     function openModal() {
       closeUpdateModal();
+      selectGuideTab(activePlatform === "android" ? "android" : "phone");
       modal?.classList.add("is-open");
       modal?.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
@@ -831,14 +911,18 @@
       const latest = versions?.[0];
       if (!latest) return;
 
-      const ver = latest.version || "2.4.0";
-      const build = latest.buildVersion || "12";
+      const ver = latest.version || "2.5.0";
+      const build = latest.buildVersion || "13";
       const sizeStr = formatMB(latest.size);
       const fileName = `CampusBoard-${ver}.ipa`;
       const relHref = `./downloads/${fileName}`;
       liveIpaName = fileName;
+      liveIpaHref = relHref;
+      liveIpaSize = sizeStr;
+      liveIpaVersion = ver;
+      if (latest.sha256) liveIpaSha = latest.sha256;
 
-      if (latest.sha256 && shaEl) shaEl.textContent = latest.sha256;
+      if (latest.sha256 && shaEl && activePlatform === "ios") shaEl.textContent = latest.sha256;
 
       document.querySelectorAll("[data-live-version-short]").forEach((el) => {
         el.textContent = ver.split(".").slice(0, 2).join(".");
@@ -873,13 +957,14 @@
       }
       const title = document.getElementById("release-title");
       const short = ver.split(".").slice(0, 2).join(".");
-      title.textContent = "Byra " + short + (short === "2.3" ? " — Sorted Course Notebooks & Live Photos Sync" : "");
+      title.textContent = "Byra " + short + (short === "2.5" ? " — Beijing Fast Node & Android Companion" : short === "2.3" ? " — Sorted Course Notebooks & Live Photos Sync" : "");
       const english = (text) => text && !/[一-龥]/.test(text);
-      if (english(latest.localizedDescription) || short !== "2.3") {
+      if (english(latest.localizedDescription)) {
         document.querySelectorAll("[data-live-notes]").forEach((el) => {
-          el.textContent = english(latest.localizedDescription) ? latest.localizedDescription : "Release notes are available on GitHub.";
+          el.textContent = latest.localizedDescription;
         });
       }
+      applyPlatform(activePlatform);
 
       const logEl = document.getElementById("changelog-list");
       if (logEl && Array.isArray(versions) && versions.length) {
@@ -947,12 +1032,50 @@
         if (mOtaMs) mOtaMs.textContent = "重试";
       }
 
-      // The app contacts university sites directly. Browser CORS is not an availability test.
+      // 2. Hydrate Android APK manifest (non-blocking)
+      try {
+        const aRes = await fetch(`./android-release.json?t=${Date.now()}`, { cache: "no-store" });
+        if (aRes.ok) {
+          const aData = await aRes.json();
+          if (aData.version) liveApkVersion = aData.version;
+          if (aData.fileName) {
+            liveApkName = aData.fileName;
+            liveApkHref = `./downloads/${aData.fileName}`;
+          }
+          if (aData.size) liveApkSize = formatMB(aData.size);
+          if (aData.sha256) liveApkSha = aData.sha256;
+          document.querySelectorAll("[data-live-apk-version]").forEach((el) => { el.textContent = `v${liveApkVersion}`; });
+          document.querySelectorAll("[data-live-apk-name]").forEach((el) => { el.textContent = liveApkName; });
+          document.querySelectorAll("[data-live-apk-download]").forEach((el) => {
+            el.setAttribute("href", liveApkHref);
+            el.setAttribute("download", liveApkName);
+          });
+          applyPlatform(activePlatform);
+        }
+      } catch {}
+
+      // 3. Live Beijing BUPT Aggregator health probe (CORS-enabled)
+      const f0 = performance.now();
+      try {
+        const hRes = await fetch(`${BEIJING_HEALTH_URL}?t=${Date.now()}`, { cache: "no-store" });
+        const fms = Math.max(1, Math.round(performance.now() - f0));
+        if (hRes.ok) {
+          const h = await hRes.json();
+          feedDot?.classList.remove("is-checking", "is-warn");
+          feedDot?.classList.add("is-ok");
+          if (feedMsg) feedMsg.textContent = `Beijing Node · ${h.ok_sections}/${h.total_sections} BUPT sections · ${h.total_articles} cached`;
+          if (feedMs) feedMs.textContent = `${fms}ms`;
+          if (mFeed) mFeed.textContent = `北京节点在线 · ${h.ok_sections}/${h.total_sections} 栏目 · ${h.total_articles} 条缓存`;
+          if (mFeedMs) mFeedMs.textContent = `${fms}ms ✓`;
+          return;
+        }
+      } catch {}
+
       feedDot?.classList.remove("is-checking", "is-warn", "is-ok");
       if (feedMsg) feedMsg.textContent = "10 university sections · See individual status in Byra";
-      if (feedMs) feedMs.textContent = "iOS";
+      if (feedMs) feedMs.textContent = "Direct";
       if (mFeed) mFeed.textContent = "请在 Byra 的「各栏目状态」查看 10 个栏目";
-      if (mFeedMs) mFeedMs.textContent = "iOS";
+      if (mFeedMs) mFeedMs.textContent = "直连";
 
     }
 
@@ -1002,25 +1125,41 @@
     function selectGuideTab(key) {
       guideTabs.forEach((t) => t.classList.toggle("is-active", t.getAttribute("data-guide-tab") === key));
       guidePanels.forEach((p) => p.classList.toggle("is-active", p.getAttribute("data-guide-panel") === key));
+      syncModalDownload(key === "android");
       sheetScroll?.scrollTo({ top: 0, behavior: "smooth" });
     }
     guideTabs.forEach((tab) => {
       tab.addEventListener("click", () => {
-        selectGuideTab(tab.getAttribute("data-guide-tab"));
+        const key = tab.getAttribute("data-guide-tab");
+        selectGuideTab(key);
       });
     });
 
-    // Always put the phone-first tab first by default (most users install directly on iPhone)
-    selectGuideTab("phone");
+    applyPlatform(activePlatform);
+    selectGuideTab(activePlatform === "android" ? "android" : "phone");
 
-    // Live guidance when clicking Download .ipa so users know EXACTLY where it saved & what to do next
+    // Live guidance when clicking Download .ipa or .apk
     document.querySelectorAll("[data-ipa-download]").forEach((link) => {
       link.addEventListener("click", () => {
         if (link.closest("#update-modal")) return;
+        const isApk = (link.getAttribute("download") || "").endsWith(".apk");
         if (!modal?.classList.contains("is-open")) openModal();
-        showFeedback(isIOS
-          ? `已开始下载 <b>${liveIpaName}</b>！弹窗点「下载」后会存到 <b>文件 App → 下载项</b>，直接按下面第 2 步导入即可（已有旧版直接覆盖不丢数据）。`
-          : `已开始下载 <b>${liveIpaName}</b> 到电脑「下载」文件夹！如果要用电脑装到手机，切到上方 <b>「电脑 3 步装」</b> 拖进去即可。`);
+        if (isApk) {
+          selectGuideTab("android");
+          showFeedback(`已开始下载 <b>${liveApkName}</b>！下载完成后直接点击安装包并允许「安装未知应用」即可永久使用。`);
+        } else {
+          showFeedback(isIOS
+            ? `已开始下载 <b>${liveIpaName}</b>！弹窗点「下载」后会存到 <b>文件 App → 下载项</b>，直接按下面第 2 步导入即可（已有旧版直接覆盖不丢数据）。`
+            : `已开始下载 <b>${liveIpaName}</b> 到电脑「下载」文件夹！如果要用电脑装到手机，切到上方 <b>「电脑 3 步装」</b> 拖进去即可。`);
+        }
+      });
+    });
+    document.querySelectorAll("[data-apk-download]").forEach((link) => {
+      link.addEventListener("click", () => {
+        applyPlatform("android");
+        if (!modal?.classList.contains("is-open")) openModal();
+        selectGuideTab("android");
+        showFeedback(`已开始下载 <b>${liveApkName}</b>！下载完成后直接点击安装包即可完成安装（无需电脑、永久免签）。`);
       });
     });
 

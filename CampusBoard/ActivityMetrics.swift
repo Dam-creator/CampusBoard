@@ -1,6 +1,32 @@
 import Foundation
 import Combine
 
+/// Validates a public HTTPS host: either a public DNS name or a public IPv4 address.
+/// Strictly rejects loopback, link-local, RFC1918 private, CGNAT, multicast, and reserved ranges.
+func isValidPublicHTTPSHost(_ host: String) -> Bool {
+    guard !host.isEmpty, host.count < 254 else { return false }
+    if host.range(of: #"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"#,
+                  options: .regularExpression) != nil {
+        return !host.hasSuffix(".local") && !host.hasSuffix(".internal") && !host.hasSuffix(".localhost")
+    }
+    let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+    guard parts.count == 4 else { return false }
+    var octets: [Int] = []
+    for p in parts {
+        guard !p.isEmpty, p.count <= 3, p.allSatisfy(\.isASCII), p.allSatisfy(\.isNumber),
+              !(p.count > 1 && p.first == "0"),
+              let v = Int(p), (0...255).contains(v) else { return false }
+        octets.append(v)
+    }
+    let (a, b) = (octets[0], octets[1])
+    if a == 0 || a == 10 || a == 127 || a >= 224 { return false }
+    if a == 100 && (64...127).contains(b) { return false }
+    if a == 169 && b == 254 { return false }
+    if a == 172 && (16...31).contains(b) { return false }
+    if a == 192 && b == 168 { return false }
+    return true
+}
+
 /// No account, device identifier, content, or persistent installation ID.
 struct ActivityPayload: Codable, Equatable {
     let day, daily, weekly, monthly, version: String
@@ -21,20 +47,22 @@ struct ActivityConfig: Decodable {
     let enabled: Bool
     let host: String?
     var destination: URL? {
-        guard enabled, let host, host.count < 254,
-              host.range(of: #"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"#,
-                         options: .regularExpression) != nil,
-              !host.hasSuffix(".local"), !host.hasSuffix(".internal") else { return nil }
+        guard enabled, let host, isValidPublicHTTPSHost(host) else { return nil }
         return URL(string: "https://\(host)/v1/activity")
     }
 }
 
 @MainActor final class UsageSettings: ObservableObject {
+    static let embeddedHost = "47.94.250.140"
+    static let embeddedDestination = URL(string: "https://\(embeddedHost)/v1/activity")!
+
     @Published private(set) var target: URL?
-    @Published private(set) var allowedHost: String?
-    @Published private(set) var available = false
+    @Published private(set) var enabled: Bool
+    @Published private(set) var available = true
+    var allowedHost: String? { enabled ? target?.host : nil }
+
     private let defaults: UserDefaults
-    private let hostKey = "activity.chosenHost"
+    private let optOutKey = "activity.optedOut"
     private let previousKey = "activity.periods"
     private let dayKey = "activity.sent"
     private var request: Task<Void, Never>?
@@ -43,7 +71,8 @@ struct ActivityConfig: Decodable {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        allowedHost = defaults.string(forKey: hostKey)
+        self.target = Self.embeddedDestination
+        self.enabled = !defaults.bool(forKey: optOutKey)
     }
 
     func choose(_ value: Bool) {
@@ -51,8 +80,8 @@ struct ActivityConfig: Decodable {
         request = nil
         defaults.removeObject(forKey: previousKey)
         defaults.removeObject(forKey: dayKey)
-        allowedHost = value ? target?.host : nil
-        defaults.set(allowedHost, forKey: hostKey)
+        enabled = value
+        defaults.set(!value, forKey: optOutKey)
         if value { sendIfNeeded() }
     }
 
@@ -64,24 +93,32 @@ struct ActivityConfig: Decodable {
         }
         checking = true
         defer { checking = false }
-        do {
-            let url = URL(string: ByraRelease.base + "/usage.json")!
-            let response = try await PublicHTTP.get(url, limit: 1024, timeout: 5)
-            let config = try JSONDecoder().decode(ActivityConfig.self, from: response.data)
-            target = config.destination
-            available = true
-            if allowedHost != nil && allowedHost != target?.host { choose(false) }
-            lastCheck = .now
-            sendIfNeeded()
-        } catch {
-            available = false
-            target = nil
-            lastCheck = Date().addingTimeInterval(-3300)
+        let endpoints = [
+            URL(string: ByraRelease.mirrorBase + "/api/usage.json")!,
+            URL(string: ByraRelease.base + "/usage.json")!
+        ]
+        for url in endpoints {
+            do {
+                let response = try await PublicHTTP.get(url, limit: 1024, timeout: 5)
+                let config = try JSONDecoder().decode(ActivityConfig.self, from: response.data)
+                target = config.destination
+                available = config.enabled && config.destination != nil
+                lastCheck = .now
+                sendIfNeeded()
+                return
+            } catch {
+                continue
+            }
         }
+        // Keep embedded zero-privacy endpoint available even if config check timed out.
+        if target == nil { target = Self.embeddedDestination }
+        available = target != nil
+        lastCheck = Date().addingTimeInterval(-3300)
+        sendIfNeeded()
     }
 
     private func sendIfNeeded() {
-        guard request == nil, let target, let allowedHost, target.host == allowedHost,
+        guard request == nil, enabled, let target,
               let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String else { return }
         let previous = try? JSONDecoder().decode(ActivityPayload.self, from: defaults.data(forKey: previousKey) ?? Data())
         let event = ActivityPayload.make(at: .now, version: version, previous: previous)
@@ -92,7 +129,7 @@ struct ActivityConfig: Decodable {
             defer { if !Task.isCancelled { request = nil } }
             guard !Task.isCancelled else { return }
             if (try? await PublicHTTP.submitActivity(body, to: target)) == true,
-               !Task.isCancelled, self.allowedHost == allowedHost {
+               !Task.isCancelled, self.enabled {
                 defaults.set(event.day, forKey: dayKey)
             }
         }

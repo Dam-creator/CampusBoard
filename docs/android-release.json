@@ -1,0 +1,12 @@
+{
+  "version": "2.5.0",
+  "versionName": "2.5.0",
+  "versionCode": 13,
+  "minSdk": 26,
+  "fileName": "Byra-Android-2.5.0.apk",
+  "apkUrl": "downloads/Byra-Android-2.5.0.apk",
+  "size": 11006454,
+  "sha256": "a4333c68f9d9f89f51dc756ca712eb8c310e0c4893e8d5587d5f6b34a1941c78",
+  "date": "2026-12-26T14:18:52Z",
+  "notes": "Byra 2.5.0 native Android companion: 1:1 Titanium monochrome UI, BUPT feeds & Beijing fast aggregator, direct AES-128 JWGL timetable/exams/GPA, MediaStore course notebooks, local tasks, zero-privacy aggregate stats, and in-app SHA-256 verified APK updates."
+}

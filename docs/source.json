@@ -18,6 +18,16 @@
       "category": "education",
       "versions": [
         {
+          "version": "2.5.0",
+          "buildVersion": "13",
+          "date": "2026-12-26T14:03:05Z",
+          "localizedDescription": "接入北京轻量服务器：零隐私总体活跃统计、国内高速 OTA 更新镜像、北京节点极速聚合源与轻量远程公告。",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.5.0.ipa",
+          "size": 2526221,
+          "sha256": "819d0aa7a5a86ebaa77f8590bbc79451395e001240f96c51cd72b9b6b0bd772e",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.4.0",
           "buildVersion": "12",
           "date": "2026-12-26T12:28:55Z",
@@ -90,10 +100,10 @@
   ],
   "news": [
     {
-      "title": "Byra 2.4.0 Released",
-      "identifier": "release-2.4.0-12",
-      "caption": "北邮 10 个官网栏目独立直连与缓存，公众号改为可选补充。新增栏目状态、断网恢复和新版提醒。可一键交给已配置的 SideStore 安装。使用统计默认关闭。",
-      "date": "2026-12-26T12:28:55Z",
+      "title": "Byra 2.5.0 Released",
+      "identifier": "release-2.5.0-13",
+      "caption": "接入北京轻量服务器：零隐私总体活跃统计、国内高速 OTA 更新镜像、北京节点极速聚合源与轻量远程公告。",
+      "date": "2026-12-26T14:03:05Z",
       "tintColor": "#1C1E24",
       "notify": true,
       "url": "https://dam-creator.github.io/CampusBoard/#updates"

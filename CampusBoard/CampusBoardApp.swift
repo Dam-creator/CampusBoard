@@ -14,6 +14,7 @@ import SwiftUI
 struct CampusBoardApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var updates = ReleaseReminder()
+    @StateObject private var notice = ServiceNoticeStore()
     @StateObject private var usage = UsageSettings()
     @StateObject private var feed = FeedStore()
     @StateObject private var channels = ChannelPreferences()
@@ -43,6 +44,7 @@ struct CampusBoardApp: App {
                     .tag(4)
             }
             .environmentObject(usage)
+            .environmentObject(notice)
             .modifier(ReleaseNotice(reminder: updates))
             .environmentObject(feed).environmentObject(channels).environmentObject(academics)
             .environmentObject(notebooks).environmentObject(tasks).environmentObject(navigation)
@@ -83,6 +85,7 @@ struct CampusBoardApp: App {
     private func checkServices() {
         guard !Self.demo else { return }
         Task { await updates.foreground() }
+        Task { await notice.foreground() }
         Task { await usage.foreground() }
     }
 }

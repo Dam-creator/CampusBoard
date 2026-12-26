@@ -134,13 +134,19 @@ import Foundation
         precondition(a.weekly == b.weekly && a.daily != b.daily && a.monthly == c.monthly)
         precondition(b.weekly != c.weekly && c.monthly != d.monthly && c.weekly == d.weekly)
         precondition(ActivityConfig(enabled: true, host: "example.com").destination?.scheme == "https")
-        for host in ["localhost","bad.test/a","a.b@x.com","example.com:123","1.2.3.4"] {
+        precondition(ActivityConfig(enabled: true, host: "47.94.250.140").destination?.absoluteString == "https://47.94.250.140/v1/activity")
+        for host in ["localhost", "bad.test/a", "a.b@x.com", "example.com:123", "127.0.0.1", "10.0.0.5", "192.168.1.1", "172.16.0.1", "169.254.1.1", "0.0.0.0", "256.1.1.1"] {
             precondition(ActivityConfig(enabled: true, host: host).destination == nil)
         }
-        let disabled = try JSONDecoder().decode(ActivityConfig.self, from: Data(contentsOf: URL(fileURLWithPath: "docs/usage.json")))
-        if !disabled.enabled { precondition(disabled.destination == nil) }
-        precondition(UsageSettings(defaults: defaults).allowedHost == nil)
-        print("PASS default off, host validation, daily/weekly/monthly rotation")
+        let publishedUsage = try JSONDecoder().decode(ActivityConfig.self, from: Data(contentsOf: URL(fileURLWithPath: "docs/usage.json")))
+        precondition(publishedUsage.enabled && publishedUsage.destination?.host == "47.94.250.140")
+        let usage = UsageSettings(defaults: defaults)
+        precondition(usage.enabled && usage.allowedHost == "47.94.250.140")
+        usage.choose(false)
+        precondition(!usage.enabled && usage.allowedHost == nil)
+        usage.choose(true)
+        precondition(usage.enabled && usage.allowedHost == "47.94.250.140")
+        print("PASS embedded zero-privacy stats, opt-out toggle, public IPv4/host validation, daily/weekly/monthly rotation")
         try releaseTests()
         if CommandLine.arguments.contains("--live") {
             defaults.removePersistentDomain(forName: key)
