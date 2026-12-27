@@ -58,7 +58,6 @@
         <a href="#academics">Academics</a>
         <a href="#feed">Channels</a>
         <a href="#updates">Updates</a>
-        <a href="./app/" data-webapp-link class="nav-web-link">Web App ↗</a>
       </nav>
 
       <div class="nav-actions">
@@ -66,9 +65,13 @@
           <span class="live-mini-dot" aria-hidden="true"></span>
           <span>Update</span>
         </button>
-        <a class="ghost-btn" href="https://github.com/Dam-creator/CampusBoard" target="_blank" rel="noopener">
+        <a class="ghost-btn nav-gh-btn" href="https://github.com/Dam-creator/CampusBoard" target="_blank" rel="noopener">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.18-.02-2.14-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.04 11.04 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
           <span>GitHub</span>
+        </a>
+        <a class="nav-web-pill" href="./app/" data-webapp-link>
+          <span>Web App</span>
+          <span aria-hidden="true">↗</span>
         </a>
         <button type="button" class="primary-pill" data-open-install>Install</button>
       </div>
@@ -105,7 +108,8 @@
               <span><span data-platform-cta>Install</span> v<span data-live-version-short>2.7</span></span>
             </button>
             <a class="glass-pill glass-lg is-solid hero-web-cta" href="./app/" data-webapp-link>
-              <span>Open Web App</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M3 9h18M3 15h18"/></svg>
+              <span>Web App</span>
               <span class="arrow-glyph" aria-hidden="true">↗</span>
             </a>
             <div class="platform-switch" role="group" aria-label="Choose platform">
@@ -739,6 +743,7 @@
               <a class="glass-pill is-solid" href="./downloads/Byra-Android-2.7.1.apk" download="Byra-Android-2.7.1.apk" data-apk-download data-live-apk-download>
                 Android (.apk)
               </a>
+              <a class="glass-pill is-solid" href="./app/" data-webapp-link>Web App ↗</a>
               <button type="button" class="glass-pill" data-open-update>Update Guide</button>
               <button type="button" class="glass-pill" data-scheme-launch="sidestore">SideStore OTA ↗</button>
             </div>
@@ -895,13 +900,18 @@
       <!-- Scrollable Body -->
       <div class="sheet-scroll" id="sheet-scroll">
         <!-- Single Sculptural Primary Download Action -->
-        <a class="dl-hero-btn" id="modal-dl-btn" href="./downloads/CampusBoard-2.5.0.ipa" download="CampusBoard-2.5.0.ipa" data-ipa-download data-live-download>
+        <a class="dl-hero-btn" id="modal-dl-btn" href="./downloads/CampusBoard-2.7.1.ipa" download="CampusBoard-2.7.1.ipa" data-ipa-download data-live-download>
           <span class="dl-hero-icon" aria-hidden="true">↓</span>
           <span class="dl-hero-copy">
             <strong id="modal-dl-title">下载最新 iOS 安装包</strong>
-            <span id="modal-dl-meta" data-live-ipa-meta>CampusBoard-2.5.0.ipa · 2.5 MB</span>
+            <span id="modal-dl-meta" data-live-ipa-meta>CampusBoard-2.7.1.ipa · 2.8 MB</span>
           </span>
-          <span class="dl-hero-tag" id="modal-dl-tag" data-live-version-text>v2.5.0</span>
+          <span class="dl-hero-tag" id="modal-dl-tag" data-live-version-text>v2.7.1</span>
+        </a>
+
+        <a class="modal-webapp-strip" href="./app/" data-webapp-link>
+          <span>免下载即用 · 直接打开 Byra 网页版</span>
+          <b>立即进入 ↗</b>
         </a>
 
         <div class="action-feedback" id="install-feedback" hidden></div>

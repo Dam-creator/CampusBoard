@@ -4158,23 +4158,71 @@ button.ios-tab:active svg { transform: scale(.88); }
 
 /* ==================== WEB APP ENTRY & DUAL-NODE BANNER ==================== */
 
-.nav-links a.nav-web-link {
-  color: #ffffff;
-  font-weight: 500;
-  padding: 5px 11px;
+.nav-web-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 13px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.18s ease;
+  white-space: nowrap;
 }
 
-.nav-links a.nav-web-link:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.28);
+.nav-web-pill:hover {
+  background: rgba(255, 255, 255, 0.20);
+  border-color: rgba(255, 255, 255, 0.40);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 480px) {
+  .top-nav .nav-gh-btn {
+    display: none;
+  }
+  .top-nav .nav-web-pill {
+    padding: 0 11px;
+    height: 34px;
+    font-size: 0.78rem;
+  }
 }
 
 .hero-web-cta {
-  border-color: rgba(255, 255, 255, 0.26);
-  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.34);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  font-weight: 600;
+}
+
+.modal-webapp-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 11px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.86);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.modal-webapp-strip:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.modal-webapp-strip b {
+  color: #ffffff;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .webapp-banner {
