@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#08090C" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#ECEEF2" media="(prefers-color-scheme: light)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Byra · 北邮校园</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icon-dark.png" />
+  <link rel="apple-touch-icon" href="./icon-light.png" />
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <!-- Exact iOS CampusBackdrop: pure monochrome optical silk ribbon -->
+  <div class="ambient-bg" aria-hidden="true">
+    <svg class="ambient-silk" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="silkGrad" x1="0%" y1="0%" x2="100%" y2="70%">
+          <stop offset="0%" stop-color="var(--silk-a)" />
+          <stop offset="50%" stop-color="var(--silk-b)" />
+          <stop offset="100%" stop-color="var(--silk-c)" />
+        </linearGradient>
+      </defs>
+      <path d="M-250 220 C 220 720, 780 20, 1250 480" fill="none" stroke="url(#silkGrad)" stroke-width="220" stroke-linecap="round" />
+    </svg>
+  </div>
+
+  <!-- Floating Dynamic Island Style Live Alert Toast -->
+  <div class="live-toast" id="live-toast" role="status" aria-live="polite" hidden>
+    <div class="toast-ico" aria-hidden="true">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2Zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2Z"/></svg>
+    </div>
+    <div class="toast-copy">
+      <div class="toast-meta"><span id="toast-badge">智脑提醒</span><small>刚刚</small></div>
+      <strong id="toast-title"></strong>
+      <p id="toast-body"></p>
+    </div>
+    <button type="button" class="toast-close" id="toast-close" aria-label="关闭提醒">✕</button>
+  </div>
+
+  <!-- Main Native-Proportioned App Shell -->
+  <div class="app-shell">
+    <!-- Top Header (Matches iOS CampusHeader 1:1) -->
+    <header class="app-header">
+      <div class="header-titles">
+        <div class="eyebrow-row" id="eyebrow-row">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span class="eyebrow" id="week-eyebrow">WEEK 17</span>
+        </div>
+        <h1 id="page-title">今日邮苑</h1>
+      </div>
+      <div class="header-actions" id="header-actions">
+        <button type="button" class="round-btn" id="btn-open-agent" title="邮苑智脑" aria-label="打开邮苑智脑">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 6.4L20.5 10.5l-6.4 2.1L12 19l-2.1-6.4-6.4-2.1 6.4-2.1L12 2zm7.5 13.5l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z"/></svg>
+        </button>
+        <button type="button" class="round-btn" id="btn-toggle-search" title="搜索" aria-label="搜索">
+          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+        <button type="button" class="round-btn" id="btn-toggle-theme" title="切换深浅色" aria-label="切换深浅色">
+          <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="round-btn" id="btn-open-services" title="服务与数据源" aria-label="打开服务">
+          <svg width="17.5" height="17.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible iOS Search Field -->
+    <div class="search-wrap" id="search-wrap" hidden>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="global-search" placeholder="搜索资讯、学院与正文" autocomplete="off" />
+      <button type="button" class="search-clear" id="search-clear" aria-label="清空">✕</button>
+    </div>
+
+    <!-- Owner Broadcast Notice Banner -->
+    <div class="notice-banner" id="notice-banner" hidden>
+      <svg class="notice-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 11 18-5v12L3 13v-2z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+      <div class="notice-body">
+        <strong id="notice-title"></strong>
+        <p id="notice-text"></p>
+        <a id="notice-link" target="_blank" rel="noopener" hidden>查看详情 ↗</a>
+      </div>
+      <button type="button" class="notice-dismiss" id="notice-dismiss" aria-label="关闭公告">✕</button>
+    </div>
+
+    <!-- ==================== TAB 0: 今日 (Exact iOS FeedView 1:1) ==================== -->
+    <main class="tab-view is-active" id="view-today" data-tab="0">
+      <section class="bento-grid" id="home-bento">
+        <article class="obsidian-card bento-hero" id="bento-focus">
+          <div class="bento-hero-top" id="bento-focus-open">
+            <span class="eyebrow-light" id="focus-kicker">FOCUS · 北邮校讯</span>
+            <h2 id="focus-title">正在同步校园动态…</h2>
+            <span class="focus-stamp" id="focus-stamp">—</span>
+          </div>
+          <div class="hero-hairline"></div>
+          <button type="button" class="hero-action-link" id="bento-go-academics">连接北邮教务看课表 →</button>
+        </article>
+        <div class="bento-side">
+          <div class="glass-card bento-stat is-clickable" id="bento-live-tile" role="button" tabindex="0">
+            <div class="stat-top"><span>全站动态</span><b>LIVE</b></div>
+            <div class="stat-num"><strong id="stat-7d">—</strong><span>篇 / 7 天</span></div>
+            <div class="stat-sub" id="stat-channels">33 个活跃频道</div>
+            <div class="card-hairline"></div>
+            <span class="stat-action">查看课表与考试 →</span>
+          </div>
+          <div class="glass-card bento-stat is-clickable" id="bento-tasks-tile" role="button" tabindex="0">
+            <div class="stat-top"><span>待办 DDL</span><b id="stat-pending">0</b></div>
+            <div class="bento-task-list" id="bento-task-list">
+              <span class="muted-line">暂无待办 · 去添加 +</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Horizontal Quick Filter Chips -->
+      <div class="chip-rail" id="today-chips" role="group" aria-label="资讯筛选"></div>
+
+      <div class="section-bar">
+        <span class="eyebrow" id="feed-eyebrow">智能优选</span>
+        <span class="mono-dim" id="feed-count">—</span>
+      </div>
+
+      <div class="feed-list" id="feed-list">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 1: 频道 (Exact iOS ChannelsView 1:1) ==================== -->
+    <main class="tab-view" id="view-channels" data-tab="1">
+      <div class="channel-drill" id="channel-drill" hidden>
+        <button type="button" class="back-pill" id="channel-back">← 全部频道</button>
+        <div class="obsidian-card drill-hero">
+          <span class="eyebrow-light" id="drill-group">频道</span>
+          <h2 id="drill-name"></h2>
+          <div class="drill-actions">
+            <button type="button" class="hero-pill-btn" id="drill-follow-btn">关注</button>
+            <button type="button" class="hero-pill-btn is-ghost" id="drill-primary-btn" hidden>设为我的学院</button>
+          </div>
+        </div>
+        <div class="feed-list" id="drill-list"></div>
+      </div>
+
+      <div id="channel-directory" class="view-stack">
+        <!-- 5 Iconic Official Quick-Link Liquid Glass Rounded-Squares -->
+        <div class="official-shortcuts" id="official-shortcuts"></div>
+
+        <!-- Obsidian My College Card (Exact iOS Layout) -->
+        <div class="obsidian-card my-college-card">
+          <div class="mc-top">
+            <span class="mc-label">我的学院</span>
+            <span class="hero-badge" id="my-college-badge">— 篇</span>
+            <button type="button" class="mc-switch-btn" id="btn-pick-college">切换学院 ⌄</button>
+          </div>
+          <button type="button" class="mc-open-row" id="btn-open-my-college">
+            <h2 id="my-college-name">北邮信息与通信工程学院</h2>
+            <span class="mc-arrow">→</span>
+          </button>
+        </div>
+
+        <!-- Editorial Underline Tabs (Matches iOS CampusUnderlineTabs) -->
+        <div class="underline-tabs" id="channel-groups" role="tablist">
+          <button type="button" class="ul-tab is-active" data-cgroup="college">各大学院</button>
+          <button type="button" class="ul-tab" data-cgroup="official">学校官方</button>
+          <button type="button" class="ul-tab" data-cgroup="campus">校园生活</button>
+          <button type="button" class="ul-tab" data-cgroup="following">我的关注</button>
+        </div>
+
+        <div class="channel-grid" id="channel-grid"></div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 2: 教务 (5-Day Timetable + Exams + Native Sync) ==================== -->
+    <main class="tab-view" id="view-academics" data-tab="2">
+      <div class="acad-top-bar">
+        <div class="segment-rail" id="acad-tabs" role="tablist">
+          <button type="button" class="seg-item is-active" data-acadtab="timetable">周课表</button>
+          <button type="button" class="seg-item" data-acadtab="exams">考试</button>
+          <button type="button" class="seg-item" data-acadtab="sync">直连同步</button>
+        </div>
+      </div>
+
+      <!-- Pane 1: 5-Day Timetable with Left Period Times -->
+      <div id="acad-timetable-pane" class="view-stack">
+        <div class="row-between">
+          <span class="eyebrow" id="tt-week-label">周一至周五 · 轻点课程进笔记</span>
+          <button type="button" class="pill-btn sm is-dark" id="tt-add-course">+ 添加课程</button>
+        </div>
+        <div class="glass-card tt-card">
+          <div class="tt-days">
+            <span></span>
+            <span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span>
+          </div>
+          <div class="tt-body">
+            <div class="tt-times" id="tt-times"></div>
+            <div class="tt-grid" id="tt-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pane 2: Exams & .ics Export -->
+      <div id="acad-exams-pane" class="view-stack" hidden>
+        <div class="obsidian-card exam-hero" id="exam-hero-card">
+          <div class="row-between">
+            <span class="eyebrow-light">NEXT EXAM</span>
+            <span class="hero-badge" id="exam-hero-badge">本地记录</span>
+          </div>
+          <h2 id="exam-hero-title">暂无考试安排</h2>
+          <p class="exam-hero-sub" id="exam-hero-sub">点下方添加考试，支持一键导出 .ics 日历提醒</p>
+          <div class="drill-actions">
+            <button type="button" class="hero-pill-btn" id="exam-add-btn">+ 添加考试</button>
+            <button type="button" class="hero-pill-btn is-ghost" id="exam-ics-btn" hidden>导出 .ics 日历</button>
+          </div>
+        </div>
+        <div class="view-stack" id="exam-list"></div>
+      </div>
+
+      <!-- Pane 3: Direct BUPT JWGL Native Sync Card -->
+      <div id="acad-sync-pane" class="view-stack" hidden>
+        <div class="obsidian-card">
+          <span class="eyebrow-light">BUPT · JWGL DIRECT</span>
+          <h2 style="margin:8px 0 6px;font-size:1.2rem">自动同步北邮教务课表与 GPA</h2>
+          <p class="exam-hero-sub">浏览器安全策略限制网页跨站直连教务系统，且 Byra 坚持零密码经第三方中转。下载原生 App 即可本机 AES-128 加密直连北邮教务，自动拉取全学期课表、考场座位与加权绩点。</p>
+          <div class="drill-actions" style="margin-top:12px">
+            <a class="hero-pill-btn" id="acad-native-link" href="../">获取 iOS / Android 原生版 ↗</a>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 3: 笔记 (Exact iOS NotebooksHubView 1:1) ==================== -->
+    <main class="tab-view" id="view-notebooks" data-tab="3">
+      <div id="nb-hub" class="view-stack">
+        <div class="nb-bar">
+          <select id="nb-term-select" class="term-select" aria-label="切换学期"></select>
+          <div class="row-inline">
+            <button type="button" class="pill-btn sm" id="nb-sort-toggle">按照片数</button>
+            <button type="button" class="pill-btn sm is-dark" id="nb-add-course">+ 新建课程</button>
+          </div>
+        </div>
+
+        <div class="obsidian-card nb-overview">
+          <div class="nb-ov-grid">
+            <div><strong id="nb-ov-courses">0</strong><span>课程</span></div>
+            <div class="ov-sep"></div>
+            <div><strong id="nb-ov-photos">0</strong><span>板书与作业</span></div>
+            <div class="ov-sep"></div>
+            <div><strong id="nb-ov-notes">0</strong><span>随心记</span></div>
+          </div>
+        </div>
+
+        <div class="nb-course-list" id="nb-course-list"></div>
+      </div>
+
+      <div id="nb-workspace" class="view-stack" hidden>
+        <div class="nb-ws-head">
+          <button type="button" class="back-pill" id="nb-ws-back">← 全部课程</button>
+          <h2 id="nb-ws-title"></h2>
+        </div>
+        <div class="segment-rail" id="nb-ws-tabs">
+          <button type="button" class="seg-item is-active" data-nbtab="lecture">课堂笔记</button>
+          <button type="button" class="seg-item" data-nbtab="homework">作业</button>
+          <button type="button" class="seg-item" data-nbtab="note">随心记</button>
+        </div>
+
+        <div id="nb-album-pane">
+          <label class="upload-bar">
+            <input type="file" id="nb-photo-input" accept="image/*" multiple hidden />
+            <span>＋ 拍照或导入照片（按日期自动归档）</span>
+          </label>
+          <div class="nb-album-groups" id="nb-album-groups"></div>
+        </div>
+
+        <div id="nb-note-pane" hidden>
+          <textarea id="nb-note-editor" class="nb-textarea" placeholder="随手记下课堂重点、公式或复习计划…"></textarea>
+          <div class="nb-save-hint" id="nb-save-hint">已自动保存</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 4: 待办 (Exact iOS ChecklistView 1:1) ==================== -->
+    <main class="tab-view" id="view-tasks" data-tab="4">
+      <div class="obsidian-card task-summary">
+        <div class="nb-ov-grid">
+          <div><strong id="task-ov-pending">0</strong><span>待完成</span></div>
+          <div class="ov-sep"></div>
+          <div><strong id="task-ov-done">0</strong><span>已完成</span></div>
+        </div>
+      </div>
+
+      <form class="task-composer glass-card" id="task-form">
+        <input type="text" id="task-input-title" placeholder="添加待办事项…" required maxlength="80" />
+        <div class="task-composer-row">
+          <input type="date" id="task-input-due" aria-label="截止日期" />
+          <button type="submit" class="pill-btn is-dark">添加</button>
+        </div>
+      </form>
+      <div class="task-list" id="task-list"></div>
+    </main>
+  </div>
+
+  <!-- Exact iOS 26 5-Tab Draggable Liquid Glass Bottom Dock -->
+  <nav class="floating-nav" aria-label="主导航">
+    <div class="floating-track" id="floating-track">
+      <span class="floating-lens" id="floating-lens" aria-hidden="true"></span>
+      <button type="button" class="nav-tab is-active" data-go-tab="0">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2.3"/><rect x="13" y="3" width="8" height="8" rx="2.3"/><rect x="3" y="13" width="8" height="8" rx="2.3"/><rect x="13" y="13" width="8" height="8" rx="2.3"/></svg>
+        <span>今日</span>
+      </button>
+      <button type="button" class="nav-tab" data-go-tab="1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.2" ry="9.2"/><path d="M3 9h18M3 15h18"/></svg>
+        <span>频道</span>
+      </button>
+      <button type="button" class="nav-tab" data-go-tab="2">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3.8"/><path d="M8 2.5v3.5M16 2.5v3.5M3.5 9.5h17M8 13.5h2M14 13.5h2M8 17h2"/></svg>
+        <span>教务</span>
+      </button>
+      <button type="button" class="nav-tab" data-go-tab="3">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8.5 3v18M11.5 8h5M11.5 12h4"/></svg>
+        <span>笔记</span>
+      </button>
+      <button type="button" class="nav-tab" data-go-tab="4">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7.5 12 3.2 3.2 5.8-6.4"/></svg>
+        <span>待办</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== SHEET 1: 邮苑智脑 (Exact iOS ByraAgentView) ==================== -->
+  <div class="sheet-backdrop" id="agent-sheet" aria-hidden="true">
+    <div class="sheet-panel">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <button type="button" class="round-btn sm" id="agent-bell-btn" title="提醒设置" aria-label="提醒设置">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </button>
+        <h3>邮苑智脑</h3>
+        <button type="button" class="sheet-done" data-close-sheet="agent-sheet">完成</button>
+      </div>
+      <div class="sheet-scroll">
+        <button type="button" class="profile-pill-row" id="agent-profile-btn">
+          <span class="grad-ico" aria-hidden="true">🎓</span>
+          <span id="agent-profile-text">设置年级与专业</span>
+          <span class="chev">⌄</span>
+        </button>
+
+        <form class="ask-bar" id="agent-ask-form">
+          <span class="ask-spark" aria-hidden="true">✦</span>
+          <input type="text" id="agent-ask-input" placeholder="问北邮…" autocomplete="off" />
+          <button type="button" class="ask-clear" id="agent-ask-clear" hidden aria-label="清除">✕</button>
+          <button type="submit" class="ask-send" aria-label="发送">↑</button>
+        </form>
+
+        <div class="chip-rail" id="agent-prompt-chips"></div>
+
+        <div id="agent-ask-result" hidden></div>
+
+        <div id="agent-main-panes" class="view-stack">
+          <div class="segment-rail" id="agent-tabs">
+            <button type="button" class="seg-item is-active" data-atab="0">精粹</button>
+            <button type="button" class="seg-item" data-atab="1" id="agent-ddl-tab">DDL 0</button>
+            <button type="button" class="seg-item" data-atab="2" id="agent-cl-tab">脉络 0</button>
+          </div>
+          <div id="agent-pane-body" class="view-stack"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 2: ARTICLE READER ==================== -->
+  <div class="sheet-backdrop" id="article-sheet" aria-hidden="true">
+    <div class="sheet-panel">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <span class="eyebrow" id="reader-meta"></span>
+        <button type="button" class="sheet-done" data-close-sheet="article-sheet">完成</button>
+      </div>
+      <div class="sheet-scroll">
+        <h2 class="reader-title" id="reader-title"></h2>
+        <div class="reader-actions">
+          <button type="button" class="pill-btn is-dark" id="reader-add-task">+ 加入待办</button>
+          <a class="pill-btn" id="reader-orig-link" target="_blank" rel="noopener">打开原文 ↗</a>
+        </div>
+        <div class="reader-gallery" id="reader-gallery"></div>
+        <div class="reader-body" id="reader-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 3: 服务 (Exact iOS FeedSourcesView 1:1) ==================== -->
+  <div class="sheet-backdrop" id="services-sheet" aria-hidden="true">
+    <div class="sheet-panel">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <span style="width:48px"></span>
+        <h3>服务</h3>
+        <button type="button" class="sheet-done" data-close-sheet="services-sheet">完成</button>
+      </div>
+      <div class="sheet-scroll">
+        <button type="button" class="glass-card svc-profile-row" id="btn-edit-profile">
+          <span class="avatar-badge" id="svc-avatar-badge" aria-hidden="true">✦</span>
+          <div class="svc-profile-copy">
+            <strong id="svc-profile-name">邮苑同学</strong>
+            <span id="svc-profile-sub">未设置年级与专业</span>
+          </div>
+          <span class="chev">›</span>
+        </button>
+
+        <div class="obsidian-card node-hero">
+          <div class="row-between">
+            <div class="node-title"><i class="live-dot"></i><strong id="svc-node-name">北京全校极速聚合</strong></div>
+            <button type="button" class="hero-icon-btn" id="svc-refresh-btn" aria-label="刷新">↻</button>
+          </div>
+          <div class="node-stats">
+            <div><strong id="svc-stat-articles">—</strong><span>动态</span></div>
+            <div class="ov-sep"></div>
+            <div><strong id="svc-stat-channels">—</strong><span>频道</span></div>
+            <div class="ov-sep"></div>
+            <div><strong id="svc-stat-time">--:--</strong><span>同步</span></div>
+          </div>
+        </div>
+
+        <div class="svc-action-pair">
+          <button type="button" class="glass-card svc-pair-btn" id="svc-open-feedback">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>问题反馈</span>
+          </button>
+          <button type="button" class="glass-card svc-pair-btn" id="svc-open-alert-guide">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span>智脑提醒</span>
+          </button>
+        </div>
+
+        <div class="glass-card dual-node-card">
+          <div class="row-between">
+            <span class="eyebrow">双保险网页节点</span>
+            <span class="mono-dim" id="svc-host-badge">LIVE</span>
+          </div>
+          <div class="mirror-links">
+            <a href="https://47.94.250.140/app/" class="pill-btn" id="link-beijing-app">北京极速节点 ↗</a>
+            <a href="https://dam-creator.github.io/CampusBoard/app/" class="pill-btn" id="link-gh-app">GitHub 备用 ↗</a>
+          </div>
+        </div>
+
+        <div class="glass-card toggle-row">
+          <strong>智脑提醒</strong>
+          <div class="row-inline">
+            <button type="button" class="pill-btn sm" id="btn-test-alert">试发</button>
+            <label class="ios-toggle">
+              <input type="checkbox" id="toggle-alerts" />
+              <span class="ios-toggle-track"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="glass-card toggle-row">
+          <strong>匿名活跃统计</strong>
+          <label class="ios-toggle">
+            <input type="checkbox" id="toggle-metrics" checked />
+            <span class="ios-toggle-track"></span>
+          </label>
+        </div>
+
+        <div class="glass-card feedback-card" id="svc-feedback-box" hidden>
+          <span class="eyebrow">问题反馈</span>
+          <textarea id="fb-message" rows="3" maxlength="600" placeholder="写下遇到的问题或建议…"></textarea>
+          <div class="row-between">
+            <input type="text" id="fb-contact" maxlength="80" placeholder="联系方式（选填）" />
+            <button type="button" class="pill-btn is-dark" id="fb-submit">提交</button>
+          </div>
+          <span class="muted-line" id="fb-status"></span>
+        </div>
+
+        <a href="../" class="glass-card native-promo" id="native-promo-link">
+          <div>
+            <strong>下载 Byra 原生 App</strong>
+            <span>iOS / Android · 直连教务与系统相册同步</span>
+          </div>
+          <span>↗</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 4: IDENTITY EDITOR ==================== -->
+  <div class="sheet-backdrop" id="profile-sheet" aria-hidden="true">
+    <div class="sheet-panel is-compact">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <button type="button" class="sheet-cancel" data-close-sheet="profile-sheet">关闭</button>
+        <h3>校园身份</h3>
+        <button type="button" class="sheet-done" id="profile-save-btn">完成</button>
+      </div>
+      <div class="sheet-scroll profile-form">
+        <input type="text" id="prof-nickname" maxlength="20" placeholder="你的昵称" class="prof-input" />
+        <label class="prof-label">年级</label>
+        <div class="chip-rail wrap" id="prof-grades"></div>
+        <label class="prof-label">学院</label>
+        <div class="chip-rail" id="prof-colleges"></div>
+        <label class="prof-label">专业方向</label>
+        <div class="chip-rail wrap" id="prof-majors"></div>
+        <input type="text" id="prof-custom-major" maxlength="20" placeholder="自定义专业" class="prof-input sm" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 5: ACTIVE SMART ALERT VALUE PROMPT ==================== -->
+  <div class="sheet-backdrop" id="alert-prompt-sheet" aria-hidden="true">
+    <div class="sheet-panel is-compact">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-scroll alert-prompt-body">
+        <div class="alert-prompt-hero">
+          <div class="alert-bell-medallion" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2Zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2Z"/></svg>
+          </div>
+          <h3>开启邮苑智脑提醒</h3>
+          <p>不错过任何与你相关的北邮大事</p>
+        </div>
+
+        <div class="benefit-list">
+          <div class="glass-card benefit-row">
+            <div class="benefit-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <div>
+              <strong>专属 DDL 准时叫醒</strong>
+              <span>自动筛除无关院系，只提醒你的紧迫截止</span>
+            </div>
+          </div>
+          <div class="glass-card benefit-row">
+            <div class="benefit-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 6.4L20.5 10.5l-6.4 2.1L12 19l-2.1-6.4-6.4-2.1 6.4-2.1L12 2z"/></svg>
+            </div>
+            <div>
+              <strong>本院与关注动态速达</strong>
+              <span>奖学金、竞赛报名与教务通知第一时间推送</span>
+            </div>
+          </div>
+          <div class="glass-card benefit-row">
+            <div class="benefit-ico" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+            </div>
+            <div>
+              <strong>新版本与服务速报直达</strong>
+              <span>重要功能升级与校园公告不错过</span>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="primary-action-btn" id="alert-prompt-enable">立即开启智能提醒</button>
+        <button type="button" class="ghost-action-btn" id="alert-prompt-later">暂不开启</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SHEET 6: TIMETABLE COURSE DETAIL / QUICK ADD ==================== -->
+  <div class="sheet-backdrop" id="course-sheet" aria-hidden="true">
+    <div class="sheet-panel is-compact">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <button type="button" class="sheet-cancel" data-close-sheet="course-sheet">关闭</button>
+        <h3 id="course-sheet-title">课程</h3>
+        <button type="button" class="sheet-done" id="course-sheet-save" hidden>保存</button>
+      </div>
+      <div class="sheet-scroll" id="course-sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Photo Lightbox -->
+  <div class="lightbox-backdrop" id="photo-lightbox" hidden>
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="关闭大图">✕</button>
+    <img id="lightbox-img" alt="课程照片大图" />
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

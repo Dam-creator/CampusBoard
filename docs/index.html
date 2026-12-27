@@ -58,6 +58,7 @@
         <a href="#academics">Academics</a>
         <a href="#feed">Channels</a>
         <a href="#updates">Updates</a>
+        <a href="./app/" data-webapp-link class="nav-web-link">Web App ↗</a>
       </nav>
 
       <div class="nav-actions">
@@ -103,6 +104,10 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
               <span><span data-platform-cta>Install</span> v<span data-live-version-short>2.7</span></span>
             </button>
+            <a class="glass-pill glass-lg is-solid hero-web-cta" href="./app/" data-webapp-link>
+              <span>Open Web App</span>
+              <span class="arrow-glyph" aria-hidden="true">↗</span>
+            </a>
             <div class="platform-switch" role="group" aria-label="Choose platform">
               <button type="button" class="platform-btn is-active" data-platform-select="ios" aria-pressed="true">iOS</button>
               <button type="button" class="platform-btn" data-platform-select="android" aria-pressed="false">Android</button>
@@ -113,7 +118,7 @@
             </button>
           </div>
 
-          <p class="hero-meta">Open source <span>·</span> <span data-platform-os>iOS 17+</span> <span>·</span> <span data-live-size>2.5 MB</span></p>
+          <p class="hero-meta">Open source <span>·</span> <span data-platform-os>iOS 17+</span> <span>·</span> <span data-live-size>2.8 MB</span> <span>·</span> Instant Web App</p>
         </div>
         <div class="hero-stage reveal">
           <div class="phone-halo" aria-hidden="true"></div>
@@ -722,16 +727,16 @@
           <!-- Latest Release Card -->
           <div class="update-card is-primary">
             <div class="update-card-top">
-              <span class="mono-pill is-bright" data-live-version-badge>v2.7.0 · Build 16</span>
+              <span class="mono-pill is-bright" data-live-version-badge>v2.7.1 · Build 17</span>
               <span class="install-tag" data-live-release-date>Latest Release</span>
             </div>
-            <h3 id="release-title">Byra 2.7 — Byra Pulse Dual-Model AI, Smart Alerts &amp; Minimalist Craft</h3>
-            <p class="update-summary" data-live-notes>On-server BGE-small-zh + Qwen2.5 intelligence re-ranks your Today feed by year, college and major, hides irrelevant faculty deadlines, adds opt-in lively notifications and a top-right ✨ spotlight onboarding guide.</p>
+            <h3 id="release-title">Byra 2.7.1 — Byra Pulse AI, Smart Alert Prompt &amp; Instant Web App</h3>
+            <p class="update-summary" data-live-notes>Dual-model BGE-small-zh + Qwen2.5 intelligence, active value-first notification prompt across iOS/Android/Web, and a 1:1 native-feel zero-install Web App hosted on dual backup origins.</p>
             <div class="install-btn-row">
-              <a class="primary-pill" href="./downloads/CampusBoard-2.7.0.ipa" download="CampusBoard-2.7.0.ipa" data-ipa-download data-live-download>
+              <a class="primary-pill" href="./downloads/CampusBoard-2.7.1.ipa" download="CampusBoard-2.7.1.ipa" data-ipa-download data-live-download>
                 Download Latest (.ipa)
               </a>
-              <a class="glass-pill is-solid" href="./downloads/Byra-Android-2.7.0.apk" download="Byra-Android-2.7.0.apk" data-apk-download data-live-apk-download>
+              <a class="glass-pill is-solid" href="./downloads/Byra-Android-2.7.1.apk" download="Byra-Android-2.7.1.apk" data-apk-download data-live-apk-download>
                 Android (.apk)
               </a>
               <button type="button" class="glass-pill" data-open-update>Update Guide</button>
@@ -784,24 +789,42 @@
         </div>
 
         <div id="install" class="reveal">
+          <div class="webapp-banner">
+            <div class="webapp-banner-copy">
+              <div class="webapp-banner-top">
+                <span class="mono-pill is-bright">WEB APP · ZERO INSTALL</span>
+                <span class="install-tag">Dual-Origin Backup</span>
+              </div>
+              <h3>Use Byra right in your browser.</h3>
+              <p>Today feed, Byra Pulse AI, 37 campus channels, Course Notebooks and Tasks — zero sideloading, hosted on two independent paths.</p>
+            </div>
+            <div class="webapp-banner-actions">
+              <a class="primary-pill" href="./app/" data-webapp-link>Open Web App ↗</a>
+              <div class="webapp-node-links">
+                <a class="glass-pill" href="https://47.94.250.140/app/" target="_blank" rel="noopener">Beijing Node (/app/) ↗</a>
+                <a class="glass-pill" href="https://dam-creator.github.io/CampusBoard/app/" target="_blank" rel="noopener">GitHub Backup ↗</a>
+              </div>
+            </div>
+          </div>
+
           <div class="install-cards">
             <div class="install-card is-featured">
               <div class="install-card-head">
-                <span class="mono-pill is-bright" data-platform-os>iOS 17+</span><span class="install-tag" data-live-size>2.5 MB</span>
+                <span class="mono-pill is-bright" data-platform-os>iOS 17+</span><span class="install-tag" data-live-size>2.8 MB</span>
               </div>
               <h3 data-platform-install-title>Install on iPhone</h3>
               <p data-platform-install-desc>Follow the Chinese guide for SideStore or Sideloadly.</p>
               <div class="install-btn-row">
                 <button type="button" class="primary-pill" data-open-install>Install Guide</button>
-                <a class="glass-pill" href="./downloads/CampusBoard-2.5.0.ipa" download="CampusBoard-2.5.0.ipa" data-ipa-download data-live-download>Download .ipa</a>
-                <a class="glass-pill" href="./downloads/Byra-Android-2.5.0.apk" download="Byra-Android-2.5.0.apk" data-apk-download data-live-apk-download>Download .apk</a>
+                <a class="glass-pill" href="./downloads/CampusBoard-2.7.1.ipa" download="CampusBoard-2.7.1.ipa" data-ipa-download data-live-download>Download .ipa</a>
+                <a class="glass-pill" href="./downloads/Byra-Android-2.7.1.apk" download="Byra-Android-2.7.1.apk" data-apk-download data-live-apk-download>Download .apk</a>
               </div>
             </div>
 
             <div class="install-card">
               <div class="install-card-head">
                 <span class="mono-pill">SIDESTORE / ALTSTORE</span>
-                <span class="install-tag" data-live-version-tag>v2.5.0 · iOS 17+</span>
+                <span class="install-tag" data-live-version-tag>v2.7.0 · iOS 17+</span>
               </div>
               <h3>Direct Source URL</h3>
               <p>Add the source once to check for updates on your phone.</p>
@@ -842,11 +865,12 @@
         <span>Byra · Open Source iOS Client for BUPT</span>
       </div>
       <div class="footer-links">
+        <a href="./app/" data-webapp-link>Web App</a>
         <a href="#updates">Updates</a>
         <a href="https://github.com/Dam-creator/CampusBoard" target="_blank" rel="noopener">GitHub</a>
         <a href="./source.json" target="_blank" rel="noopener">Source JSON</a>
-        <a href="./downloads/CampusBoard-2.5.0.ipa" download="CampusBoard-2.5.0.ipa" data-live-download>IPA (<span data-live-version-text>v2.5.0</span>)</a>
-        <a href="./downloads/Byra-Android-2.5.0.apk" download="Byra-Android-2.5.0.apk" data-live-apk-download>APK (<span data-live-apk-version>v2.5.0</span>)</a>
+        <a href="./downloads/CampusBoard-2.7.1.ipa" download="CampusBoard-2.7.1.ipa" data-live-download>IPA (<span data-live-version-text>v2.7.1</span>)</a>
+        <a href="./downloads/Byra-Android-2.7.1.apk" download="Byra-Android-2.7.1.apk" data-live-apk-download>APK (<span data-live-apk-version>v2.7.1</span>)</a>
       </div>
     </div>
   </footer>

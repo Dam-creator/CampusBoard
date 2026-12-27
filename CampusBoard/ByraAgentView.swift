@@ -1114,13 +1114,24 @@ private struct SmartAlertSettingsSheet: View {
                 }
                 .glassCard(16)
 
-                HStack(spacing: 8) {
-                    ForEach(["相关 DDL", "本院上新", "Byra 速报"], id: \.self) { tag in
-                        Text(tag)
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background { CampusSurface(radius: 14) }
+                VStack(spacing: 9) {
+                    ForEach([
+                        ("clock.badge.exclamationmark", "专属 DDL 准时叫醒", "自动筛除无关院系，只提醒你的紧迫截止"),
+                        ("sparkles", "本院与关注动态速达", "奖学金、竞赛报名与教务通知第一时间推送"),
+                        ("megaphone", "新版本与速报直达", "重要功能升级与校园服务公告不错过")
+                    ], id: \.1) { icon, title, detail in
+                        HStack(spacing: 11) {
+                            Image(systemName: icon)
+                                .font(.system(size: 15, weight: .semibold))
+                                .frame(width: 32, height: 32)
+                                .background(CampusPalette.tonal(scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(title).font(.system(size: 13.5, weight: .bold))
+                                Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .glassCard(12)
                     }
                 }
 

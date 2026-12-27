@@ -1664,6 +1664,14 @@
     }
   }
 
+  function initWebAppLinks() {
+    const isBeijingNode = window.location.hostname === "47.94.250.140";
+    const href = isBeijingNode ? "/app/" : "./app/";
+    document.querySelectorAll("[data-webapp-link]").forEach((el) => {
+      el.setAttribute("href", href);
+    });
+  }
+
   initFluidBackdrop();
   initHeroPhone();
   initPulseShowcase();
@@ -1672,4 +1680,5 @@
   initActionDemo();
   initNotebooks();
   initInstallAndReveal();
+  initWebAppLinks();
 })();

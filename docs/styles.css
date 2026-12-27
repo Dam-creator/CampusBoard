@@ -4155,3 +4155,109 @@ button.ios-tab:active svg { transform: scale(.88); }
     transition: none;
   }
 }
+
+/* ==================== WEB APP ENTRY & DUAL-NODE BANNER ==================== */
+
+.nav-links a.nav-web-link {
+  color: #ffffff;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.nav-links a.nav-web-link:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.hero-web-cta {
+  border-color: rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.webapp-banner {
+  margin-bottom: 18px;
+  padding: 24px 26px;
+  border-radius: 26px;
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.11), rgba(14, 18, 28, 0.88) 54%, rgba(28, 36, 54, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.webapp-banner-copy {
+  flex: 1 1 360px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.webapp-banner-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.webapp-banner h3 {
+  margin: 2px 0 0;
+  font-size: 1.32rem;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+
+.webapp-banner p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--ink-dim);
+  max-width: 58ch;
+}
+
+.webapp-banner-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.webapp-node-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.webapp-node-links .glass-pill {
+  padding: 7px 13px;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 760px) {
+  .webapp-banner {
+    padding: 20px 18px;
+  }
+  .webapp-banner-actions {
+    width: 100%;
+    align-items: stretch;
+  }
+  .webapp-banner-actions > .primary-pill {
+    width: 100%;
+  }
+  .webapp-node-links {
+    justify-content: flex-start;
+  }
+  .webapp-node-links .glass-pill {
+    flex: 1 1 auto;
+  }
+}

@@ -216,6 +216,7 @@ struct CampusBoardApp: App {
     @StateObject private var tasks = TaskStore(defaults: demo ? UserDefaults(suiteName: "CampusBoard.Demo")! : .standard)
     @State private var welcomeSession: WelcomeSession?
     @State private var greetingToast: String?
+    @State private var showAlertPrompt = false
     #if DEBUG
     @State private var showPreviewSources = false
     @State private var previewAgentTab: Int?
@@ -289,11 +290,32 @@ struct CampusBoardApp: App {
                         enabled: usage.enabled
                     )
                     Task { await usage.foreground(force: true, academicsLoggedIn: loggedIn) }
-                    Task { await refreshIntelligence(force: true) }
+                    Task {
+                        await refreshIntelligence(force: true)
+                        await alerts.refreshAuthorization()
+                        if alerts.shouldPromptOptIn {
+                            try? await Task.sleep(for: .milliseconds(700))
+                            if welcomeSession == nil { showAlertPrompt = true }
+                        }
+                    }
                     triggerGreetingToast()
                 }
                 .environmentObject(profile)
                 .environmentObject(channels)
+            }
+            .sheet(isPresented: $showAlertPrompt) {
+                SmartAlertPromptSheet(
+                    onEnabled: {
+                        if let snap = intel.snapshot {
+                            alerts.syncIntelAlerts(deadlines: snap.deadlines, alerts: snap.alerts ?? [])
+                        }
+                        let colShort = channels.primaryCollege.map { ChannelCatalog.channel($0).shortName } ?? ""
+                        let lbl = [profile.grade, colShort, profile.major].filter { !$0.isEmpty }.joined(separator: " · ")
+                        alerts.sendPreviewAlert(profileLabel: lbl.isEmpty ? "全校默认视角" : lbl, topDDL: intel.snapshot?.deadlines.first)
+                    },
+                    onLater: {}
+                )
+                .environmentObject(alerts)
             }
             #if DEBUG
             .sheet(isPresented: $showPreviewSources) {
@@ -407,6 +429,13 @@ struct CampusBoardApp: App {
                 }
                 checkServices()
                 await feed.load()
+                if !Self.demo, welcomeSession == nil {
+                    await alerts.refreshAuthorization()
+                    if alerts.shouldPromptOptIn {
+                        try? await Task.sleep(for: .milliseconds(900))
+                        if welcomeSession == nil { showAlertPrompt = true }
+                    }
+                }
             }
         }
     }

@@ -18,6 +18,16 @@
       "category": "education",
       "versions": [
         {
+          "version": "2.7.1",
+          "buildVersion": "17",
+          "date": "2026-12-27T03:59:21Z",
+          "localizedDescription": "Byra 2.7.1：新增首次进入主动智脑提醒价值引导（专属 DDL 准时叫醒、本院急讯速达、版本速报直达），同步上线 1:1 原生质感双保险网页版应用。",
+          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.7.1.ipa",
+          "size": 2986362,
+          "sha256": "234a46190c7d4cde7d083f51a76aacafa4f4064fa37753f689f48b35e10c871c",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.7.0",
           "buildVersion": "16",
           "date": "2026-12-26T18:35:13Z",
@@ -61,7 +71,7 @@
           "version": "2.4.0",
           "buildVersion": "12",
           "date": "2026-12-26T12:28:55Z",
-          "localizedDescription": "北邮 10 个官网栏目独立直连与缓存，公众号改为可选补充。新增栏目状态、断网恢复和新版提醒。可一键交给已配置的 SideStore 安装。使用统计默认关闭。",
+          "localizedDescription": "Byra 2.7.1：新增首次进入主动智脑提醒价值引导（专属 DDL 准时叫醒、本院急讯速达、版本速报直达），同步上线 1:1 原生质感双保险网页版应用。",
           "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.4.0.ipa",
           "size": 2515311,
           "sha256": "dd59cac38f92afbe2d5e46809fabcfde6d512f61c5dad5ef323599d71692879b",
@@ -96,16 +106,6 @@
           "size": 1585475,
           "sha256": "a736ac290439c29a33ac699e9c5a676bf9d4f35c1b3f825df00111e6cad18160",
           "minOSVersion": "17.0"
-        },
-        {
-          "version": "2.0.0",
-          "buildVersion": "7",
-          "date": "2026-12-25T15:30:35Z",
-          "localizedDescription": "2.0.0: Pure Machined Titanium Light & Converged Smoked Titanium Dark dual-mode UI, High-Density Bento Home (next class + progress + exam/GPA + 3 inline checkable DDLs + 4-row hairline feed), 5 monochrome official channel squircles, single-hero Academics with 3-tier monochrome timetable & floating course bar, plus built-in live update checker.",
-          "downloadURL": "https://dam-creator.github.io/CampusBoard/downloads/CampusBoard-2.0.0.ipa",
-          "size": 1573563,
-          "sha256": "501dfb6e44268491234ed0df66f9c772fc1469690c6648aa4d3087ef379fece8",
-          "minOSVersion": "17.0"
         }
       ],
       "appPermissions": {
@@ -120,10 +120,10 @@
   ],
   "news": [
     {
-      "title": "Byra 2.7.0 Released",
-      "identifier": "release-2.7.0-16",
-      "caption": "Byra 2.7.0: On-server BGE-small-zh + Qwen2.5 campus intelligence (Byra Pulse), personalized Today sorting, automatic irrelevant DDL filtering, opt-in lively notifications & service broadcasts, and minimalist top-bar ✨ access with animated welcome spotlight guide.",
-      "date": "2026-12-26T18:35:13Z",
+      "title": "Byra 2.7.1 Released",
+      "identifier": "release-2.7.1-17",
+      "caption": "Byra 2.7.1：新增主动智脑提醒价值引导，同步上线双保险网页版应用。",
+      "date": "2026-12-27T03:59:21Z",
       "tintColor": "#1C1E24",
       "notify": true,
       "url": "https://dam-creator.github.io/CampusBoard/#updates"

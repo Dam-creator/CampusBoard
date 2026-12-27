@@ -28,7 +28,16 @@ import UserNotifications
     private let seenFeedKey = "byra.alerts.seenFeedIDs"
     private let lastBroadcastKey = "byra.alerts.lastBroadcastID"
     private let seededKey = "byra.alerts.seeded"
+    private let promptedKey = "byra.alerts.prompted.v1"
     private var toastDismissTask: Task<Void, Never>?
+
+    var shouldPromptOptIn: Bool {
+        !enabled && authorization == .notDetermined && !UserDefaults.standard.bool(forKey: promptedKey)
+    }
+
+    func markPromptHandled() {
+        UserDefaults.standard.set(true, forKey: promptedKey)
+    }
 
     override init() {
         enabled = UserDefaults.standard.bool(forKey: "byra.alerts.enabled")
@@ -298,5 +307,130 @@ struct LiveAlertToastBanner: View {
         )
         .padding(.horizontal, 14)
         .padding(.top, 6)
+    }
+}
+
+/// Active first-launch / upgrade smart notification value prompt sheet (explains concrete benefits before system permission popup).
+struct SmartAlertPromptSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var alerts: CampusNotificationEngine
+    let onEnabled: () -> Void
+    let onLater: () -> Void
+    @State private var requesting = false
+    @State private var deniedHint = false
+
+    private let benefits: [(icon: String, title: String, detail: String)] = [
+        ("clock.badge.exclamationmark", "专属 DDL 准时叫醒", "自动筛除无关院系，只提醒你的紧迫截止"),
+        ("sparkles", "本院与关注动态速达", "奖学金、竞赛报名与教务通知第一时间推送"),
+        ("megaphone", "新版本与速报直达", "重要功能升级与校园服务公告不错过")
+    ]
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .fill(CampusPalette.carbon)
+                            .frame(width: 58, height: 58)
+                            .overlay { Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.9) }
+                            .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+                        Image(systemName: "bell.badge.fill")
+                            .font(.system(size: 24, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    Text("开启邮苑智脑提醒")
+                        .font(.system(size: 21, weight: .bold))
+                        .padding(.top, 4)
+                    Text("不错过任何与你相关的北邮大事")
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 6)
+
+                VStack(spacing: 10) {
+                    ForEach(benefits, id: \.title) { item in
+                        HStack(spacing: 12) {
+                            Image(systemName: item.icon)
+                                .font(.system(size: 16, weight: .semibold))
+                                .frame(width: 36, height: 36)
+                                .background(CampusPalette.tonal(scheme), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title)
+                                    .font(.system(size: 14.5, weight: .bold))
+                                Text(item.detail)
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .glassCard(13)
+                    }
+                }
+
+                if deniedHint {
+                    Text("系统通知权限已关闭，可前往「设置 → Byra → 通知」开启")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+
+                VStack(spacing: 8) {
+                    Button {
+                        guard !requesting else { return }
+                        requesting = true
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        Task {
+                            let ok = await alerts.setOptIn(true)
+                            alerts.markPromptHandled()
+                            requesting = false
+                            if ok {
+                                onEnabled()
+                                dismiss()
+                            } else {
+                                deniedHint = true
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if requesting { ProgressView().controlSize(.small).tint(CampusPalette.pillInk(scheme)) }
+                            Text(requesting ? "正在请求权限…" : "立即开启智能提醒")
+                                .font(.system(size: 15.5, weight: .bold))
+                        }
+                        .foregroundStyle(CampusPalette.pillInk(scheme))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(CampusPalette.pillFill(scheme), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        alerts.markPromptHandled()
+                        onLater()
+                        dismiss()
+                    } label: {
+                        Text("暂不开启")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, 2)
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
+            .foregroundStyle(CampusPalette.ink(scheme), CampusPalette.muted(scheme))
+            .background { CampusBackdrop() }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .tint(CampusPalette.ink(scheme))
     }
 }

@@ -1,12 +1,12 @@
 {
-  "version": "2.7.0",
-  "versionName": "2.7.0",
-  "versionCode": 16,
+  "version": "2.7.1",
+  "versionName": "2.7.1",
+  "versionCode": 17,
   "minSdk": 26,
-  "fileName": "Byra-Android-2.7.0.apk",
-  "apkUrl": "downloads/Byra-Android-2.7.0.apk",
-  "size": 11132058,
-  "sha256": "dbcfb8c659796671760e90bac807b78cb9086f2286b8236560574674f3e247c2",
-  "date": "2026-12-26T18:37:20Z",
-  "notes": "Byra 2.7.0: On-server BGE-small-zh + Qwen2.5 campus intelligence (Byra Pulse), personalized Today sorting, automatic irrelevant DDL filtering, opt-in lively notifications & service broadcasts, and minimalist top-bar ✨ access with animated welcome spotlight guide."
+  "fileName": "Byra-Android-2.7.1.apk",
+  "apkUrl": "downloads/Byra-Android-2.7.1.apk",
+  "size": 11137146,
+  "sha256": "cd9cf5ab543a181d11ab196a60b67a552019b126326c9eeb45d138ed27770aaa",
+  "date": "2026-12-27T04:00:10Z",
+  "notes": "Byra 2.7.1：安卓端智能提醒默认开启并新增首次进入主动价值引导弹窗（专属 DDL 准时叫醒、本院急讯速达、新版本速报直达），同步上线 1:1 质感双保险网页版应用。"
 }
