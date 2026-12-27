@@ -308,12 +308,36 @@
     const h = window.location.hostname;
     return h === "localhost" || h === "127.0.0.1" || h === "";
   }
+  async function computeWebFingerprint() {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      const raw = [
+        screen.width, screen.height, window.devicePixelRatio || 1,
+        screen.colorDepth || 24, navigator.hardwareConcurrency || 0,
+        navigator.maxTouchPoints || 0, navigator.language || "", tz,
+        navigator.platform || ""
+      ].join("|");
+      if (crypto?.subtle) {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+      }
+      let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+      for (let i = 0; i < raw.length; i++) {
+        h1 = Math.imul(h1 ^ raw.charCodeAt(i), 16777619) >>> 0;
+        h2 = Math.imul(h2 ^ raw.charCodeAt(i), 2246822519) >>> 0;
+      }
+      return (h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0")).repeat(2);
+    } catch { return ""; }
+  }
   async function reportWebTelemetry(force = false) {
     if (!state.metrics || isLocalDevHost()) return;
+    const nowMs = Date.now();
+    const lastTs = Number(lsGet("byra.web.lastPingTs", 0) || 0);
+    if (!force && nowMs - lastTs < 60000) return;
     const day = beijingDateStr();
-    if (!force && lsGet("byra.web.lastPing", "") === day) return;
     const d = new Date();
     const weekKey = `${d.getFullYear()}-W${Math.ceil(((d - new Date(d.getFullYear(), 0, 1)) / 86400000 + 1) / 7)}`;
+    const webFp = await computeWebFingerprint();
     try {
       const r = await fetch(ACTIVITY_URL, {
         method: "POST",
@@ -329,14 +353,16 @@
           device_model: detectBrowserModel(),
           college: collegeShort(),
           cohort: getWebCohort(),
-          academics_logged_in: false
+          academics_logged_in: false,
+          web_fp: webFp
         })
       });
-      if (r.status === 204 || r.ok) lsSet("byra.web.lastPing", day);
+      if (r.status === 204 || r.ok) lsSet("byra.web.lastPingTs", nowMs);
     } catch {}
   }
   async function syncWebProfile() {
     if (!state.metrics || isLocalDevHost()) return;
+    const webFp = await computeWebFingerprint();
     try {
       await fetch(PROFILE_URL, {
         method: "POST",
@@ -354,7 +380,8 @@
           version: APP_VERSION,
           college: collegeShort(),
           registered_day: getWebCohort(),
-          academics_logged_in: false
+          academics_logged_in: false,
+          web_fp: webFp
         })
       });
     } catch {}
